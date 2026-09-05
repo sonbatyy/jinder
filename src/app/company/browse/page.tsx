@@ -7,6 +7,7 @@ import { RANKING_DISCLOSURE, SORT_MODES, type SortMode } from "@/lib/matching/ra
 import { CandidateCard } from "@/components/candidate-card";
 import { Badge, EmptyState, PageHeader } from "@/components/ui";
 import { BrowseFilters } from "./filters";
+import { SaveActions } from "./save-actions";
 import { QueueList } from "../roles/[roleId]/queue/queue-list";
 import type { Prisma } from "@prisma/client";
 
@@ -137,6 +138,19 @@ export default async function BrowsePage({
       : {}),
   };
 
+  const openRoles = roles.filter((r) => r.status === "OPEN");
+  const browseRole = await db.role.findFirst({
+    where: { companyId: ctx.company.id, kind: "BROWSE" },
+    select: { id: true },
+  });
+  const savedCards = browseRole
+    ? await db.pipelineCard.findMany({
+        where: { roleId: browseRole.id, shortlisted: true },
+        select: { candidateId: true },
+      })
+    : [];
+  const savedIds = new Set(savedCards.map((c) => c.candidateId));
+
   const [candidates, matched] = await Promise.all([
     db.candidateProfile.findMany({
       where,
@@ -193,9 +207,12 @@ export default async function BrowsePage({
                 </>
               }
               actions={
-                <p className="text-sm text-muted">
-                  Pick a role above to score this person against it and start matching.
-                </p>
+                <SaveActions
+                  candidateId={c.id}
+                  saved={savedIds.has(c.id)}
+                  roles={openRoles.map((r) => ({ id: r.id, title: r.title }))}
+                  canAct={can(ctx.role, "candidate.swipe")}
+                />
               }
             />
           ))}

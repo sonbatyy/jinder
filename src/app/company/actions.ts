@@ -528,3 +528,61 @@ export async function completeMockCheckout(input: {
   revalidatePath("/company/billing");
   return { ok: true as const, amountCents, seats, plan: spec.name, periodEnd: periodEnd.toISOString() };
 }
+
+
+// ------------------------------------------------------------ saving
+
+/**
+ * Save a candidate without a role open.
+ *
+ * A match needs two sides saying yes to the same role, and a candidate never
+ * sees a browse account, so this cannot become a match on its own. It is an
+ * honest shortlist: park somebody now, attach them to a role later, and the
+ * swipe that can actually match happens then.
+ *
+ * Stored against the company's browse account, which exists for exactly this.
+ */
+export async function saveCandidate(candidateId: string, saved: boolean) {
+  const ctx = await requirePermission("candidate.swipe");
+
+  const browse = await db.role.findFirst({
+    where: { companyId: ctx.company.id, kind: "BROWSE" },
+    select: { id: true },
+  });
+  if (!browse) return { error: "This company has no browse account." };
+
+  if (saved) {
+    await db.pipelineCard.upsert({
+      where: { roleId_candidateId: { roleId: browse.id, candidateId } },
+      create: { roleId: browse.id, candidateId, shortlisted: true, movedById: ctx.membership.id },
+      update: { shortlisted: true, movedById: ctx.membership.id },
+    });
+  } else {
+    await db.pipelineCard.deleteMany({ where: { roleId: browse.id, candidateId } });
+  }
+
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: saved ? "candidate.save" : "candidate.unsave",
+    entityType: "CandidateProfile",
+    entityId: candidateId,
+  });
+  revalidatePath("/company/browse");
+  return { ok: true as const };
+}
+
+/** Moves a saved candidate into a real role, where a match becomes possible. */
+export async function addSavedToRole(candidateId: string, roleId: string) {
+  const ctx = await requireOwnedRole(roleId, "candidate.swipe");
+  const result = await recordSwipe({
+    actor: "ROLE",
+    direction: "RIGHT",
+    candidateId,
+    roleId,
+    memberId: ctx.membership.id,
+    actorUserId: ctx.user.id,
+  });
+  revalidatePath("/company/browse");
+  return result;
+}
