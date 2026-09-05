@@ -56,7 +56,7 @@ export default async function RolesPage() {
                 {role.vertical ? <Badge tone="brand">{role.vertical.name}</Badge> : null}
                 <Badge>{role._count.requirements} requirements</Badge>
                 <Badge>{role._count.matches} matches</Badge>
-                <Badge>{role._count.pipelineCards} in pipeline</Badge>
+                <Badge>{role._count.pipelineCards} shortlisted</Badge>
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
@@ -70,7 +70,7 @@ export default async function RolesPage() {
                   href={`/company/roles/${role.id}/pipeline`}
                   className="rounded-lg border border-border-strong px-3 py-1.5 text-sm font-medium hover:bg-surface-2"
                 >
-                  Pipeline
+                  Shortlist
                 </Link>
                 {can(ctx.role, "role.edit") ? (
                   <Link

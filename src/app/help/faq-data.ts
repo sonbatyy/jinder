@@ -39,7 +39,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "company",
         q: "What is a role account?",
-        a: "One account per open position. It holds that role's requirements, its own candidate queue, its own pipeline and its own analytics. Candidates only ever appear in the queue of a role they actually fit, so twenty open positions never turn into one undifferentiated inbox.",
+        a: "One account per open position. It holds that role's requirements, its own candidate queue, its own shortlist and its own analytics. Candidates only ever appear in the queue of a role they actually fit, so twenty open positions never turn into one undifferentiated inbox.",
       },
       {
         audience: "company",
@@ -136,7 +136,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "company",
         q: "What are the four permission tiers?",
-        a: "Owner has everything including billing and seats. Admin manages the team, roles and candidates but not billing. Recruiter works roles and candidates but cannot manage the team. Viewer is read only: they can review queues, scores and analytics but cannot swipe, message, move a pipeline card or read internal notes.",
+        a: "Owner runs the account: billing, seats and who is on the team. Hiring lead oversees the hiring managers and everything they are working on, but not billing. Hiring manager does the hiring: works roles, swipes, chats and moves people along. Observer can look but not act: they see queues, scores and analytics but cannot swipe, message, change anybody's status or read internal notes. Only the owner sets these, so nobody picks their own access.",
       },
       {
         audience: "company",
@@ -170,7 +170,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "company",
         q: "How do I set up an interview?",
-        a: "From inside the chat, choose propose a meeting, pick video or in person, set the time, duration and place or link. The candidate sees it in the conversation and accepts or declines, and the pipeline card moves to interview automatically.",
+        a: "From inside the chat, choose propose a meeting, pick video or in person, set the time, duration and place or link. The candidate sees it in the conversation and accepts or declines.",
       },
       {
         audience: "candidate",

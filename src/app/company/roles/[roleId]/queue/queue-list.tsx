@@ -4,8 +4,10 @@ import { useState, useTransition } from "react";
 import { shortlistCandidate, swipeCandidate, undoQueueSwipe } from "@/app/company/actions";
 import { CandidateCard } from "@/components/candidate-card";
 import { Alert, Badge, Button } from "@/components/ui";
+import { HIRING_STEPS, stepOf } from "@/lib/hiring-steps";
 import type { MatchScore } from "@/lib/matching/types";
 import type { PublicCandidate } from "@/lib/queries";
+import type { PipelineStage } from "@prisma/client";
 
 export type QueueItem = {
   candidate: PublicCandidate;
@@ -15,7 +17,16 @@ export type QueueItem = {
   matched: boolean;
   shortlisted: boolean;
   stage: string | null;
+  /** Set only when the list spans several roles, so each card acts on its own. */
+  roleId?: string;
+  roleTitle?: string;
 };
+
+function stepLabel(stage: string | null, matched: boolean) {
+  if (!stage) return null;
+  const key = stepOf(stage as PipelineStage, matched);
+  return HIRING_STEPS.find((s) => s.key === key)?.label ?? null;
+}
 
 const PASS_REASONS = [
   "Not enough experience for this level",
@@ -30,6 +41,7 @@ export function QueueList({
   items,
   canSwipe,
 }: {
+  /** The role every card belongs to, unless a card names its own. */
   roleId: string;
   items: QueueItem[];
   canSwipe: boolean;
@@ -41,11 +53,20 @@ export function QueueList({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const act = (candidateId: string, direction: "RIGHT" | "LEFT", reason?: string) => {
+  // Undo walks back the last swipe on one role, so it is only offered when
+  // every card on screen belongs to the same role.
+  const multiRole = items.some((i) => i.roleId && i.roleId !== roleId);
+
+  const act = (
+    candidateId: string,
+    direction: "RIGHT" | "LEFT",
+    reason?: string,
+    forRole: string = roleId,
+  ) => {
     setError(null);
     setPassingId(null);
     startTransition(async () => {
-      const result = await swipeCandidate(roleId, candidateId, direction, reason);
+      const result = await swipeCandidate(forRole, candidateId, direction, reason);
       setHandled((h) => ({ ...h, [candidateId]: direction }));
       if (result?.matched) setToast(`It's a match with ${result.candidateName}. The chat is open.`);
     });
@@ -64,7 +85,7 @@ export function QueueList({
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {toast ? <Alert tone="ok">{toast}</Alert> : null}
 
-      {Object.keys(handled).length > 0 && canSwipe ? (
+      {Object.keys(handled).length > 0 && canSwipe && !multiRole ? (
         <div className="flex justify-end">
           <Button tone="ghost" size="sm" onClick={undo} disabled={pending}>
             ↺ Undo last decision
@@ -75,6 +96,8 @@ export function QueueList({
       {items.map((item) => {
         const decision = handled[item.candidate.id];
         const expanded = expandedId === item.candidate.id;
+        const cardRole = item.roleId ?? roleId;
+        const step = stepLabel(item.stage, item.matched);
 
         return (
           <div key={item.candidate.id} className={decision ? "opacity-55" : undefined}>
@@ -87,8 +110,9 @@ export function QueueList({
                   {item.boosted ? <Badge tone="brand">boosted</Badge> : null}
                   {item.likedYou ? <Badge tone="ok">♥ liked this role</Badge> : null}
                   {item.matched ? <Badge tone="ok">matched</Badge> : null}
+                  {item.roleTitle ? <Badge tone="trust">for {item.roleTitle}</Badge> : null}
                   {item.shortlisted ? <Badge tone="accent">shortlisted</Badge> : null}
-                  {item.stage ? <Badge>{item.stage.toLowerCase()}</Badge> : null}
+                  {step ? <Badge>{step.toLowerCase()}</Badge> : null}
                   {!item.score.eligible ? <Badge tone="warn">below the bar</Badge> : null}
                 </>
               }
@@ -103,7 +127,7 @@ export function QueueList({
                             key={reason}
                             type="button"
                             disabled={pending}
-                            onClick={() => act(item.candidate.id, "LEFT", reason)}
+                            onClick={() => act(item.candidate.id, "LEFT", reason, cardRole)}
                             className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
                           >
                             {reason}
@@ -112,7 +136,7 @@ export function QueueList({
                         <button
                           type="button"
                           disabled={pending}
-                          onClick={() => act(item.candidate.id, "LEFT")}
+                          onClick={() => act(item.candidate.id, "LEFT", undefined, cardRole)}
                           className="rounded-lg px-2.5 py-1.5 text-xs text-faint hover:text-text"
                         >
                           Skip the reason
@@ -137,7 +161,7 @@ export function QueueList({
                             onClick={() =>
                               startTransition(async () => {
                                 await shortlistCandidate(
-                                  roleId,
+                                  cardRole,
                                   item.candidate.id,
                                   !item.shortlisted,
                                 );
@@ -158,7 +182,7 @@ export function QueueList({
                             tone="like"
                             size="sm"
                             disabled={pending || !!decision}
-                            onClick={() => act(item.candidate.id, "RIGHT")}
+                            onClick={() => act(item.candidate.id, "RIGHT", undefined, cardRole)}
                           >
                             ♥ Interested
                           </Button>

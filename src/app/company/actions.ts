@@ -170,7 +170,18 @@ export async function setMemberActive(formData: FormData) {
     if (owners <= 1) return;
   }
 
-  await db.companyMember.update({ where: { id: memberId }, data: { active } });
+  // Turning somebody on takes a seat, so it has to fit inside what is paid for.
+  if (active && !member.active) {
+    const used = await db.companyMember.count({
+      where: { companyId: ctx.company.id, active: true },
+    });
+    if (used >= ctx.company.seatsPurchased) return;
+  }
+
+  await db.companyMember.update({
+    where: { id: memberId },
+    data: { active, ...(active && !member.joinedAt ? { joinedAt: new Date() } : {}) },
+  });
   await audit({
     actorId: ctx.user.id,
     companyId: ctx.company.id,
@@ -332,7 +343,7 @@ export async function undoQueueSwipe(roleId: string) {
 }
 
 export async function shortlistCandidate(roleId: string, candidateId: string, shortlisted: boolean) {
-  const ctx = await requireOwnedRole(roleId, "pipeline.move");
+  const ctx = await requireOwnedRole(roleId, "shortlist.move");
   await db.pipelineCard.upsert({
     where: { roleId_candidateId: { roleId, candidateId } },
     create: { roleId, candidateId, shortlisted, movedById: ctx.membership.id },
@@ -354,7 +365,7 @@ export async function moveCard(formData: FormData) {
   const roleId = String(formData.get("roleId"));
   const candidateId = String(formData.get("candidateId"));
   const stage = String(formData.get("stage")) as PipelineStage;
-  const ctx = await requireOwnedRole(roleId, "pipeline.move");
+  const ctx = await requireOwnedRole(roleId, "shortlist.move");
 
   await db.pipelineCard.upsert({
     where: { roleId_candidateId: { roleId, candidateId } },
@@ -364,7 +375,7 @@ export async function moveCard(formData: FormData) {
   await audit({
     actorId: ctx.user.id,
     companyId: ctx.company.id,
-    action: "pipeline.move",
+    action: "shortlist.move",
     entityType: "PipelineCard",
     entityId: `${roleId}:${candidateId}`,
     meta: { stage },
@@ -429,7 +440,9 @@ export async function changeSeats(formData: FormData) {
     entityType: "Subscription",
     meta: { seats },
   });
+  await claimWaitingSeats(ctx.company.id);
   revalidatePath("/company/billing");
+  revalidatePath("/company/team");
 }
 
 export async function changePlan(formData: FormData) {
@@ -517,6 +530,9 @@ export async function completeMockCheckout(input: {
     }
   });
 
+  // Seats just went up, so anybody invited before there was room gets in now.
+  const seated = await claimWaitingSeats(ctx.company.id);
+
   await audit({
     actorId: ctx.user.id,
     companyId: ctx.company.id,
@@ -526,7 +542,8 @@ export async function completeMockCheckout(input: {
   });
 
   revalidatePath("/company/billing");
-  return { ok: true as const, amountCents, seats, plan: spec.name, periodEnd: periodEnd.toISOString() };
+  revalidatePath("/company/team");
+  return { ok: true as const, amountCents, seats, seated, plan: spec.name, periodEnd: periodEnd.toISOString() };
 }
 
 
@@ -585,4 +602,146 @@ export async function addSavedToRole(candidateId: string, roleId: string) {
   });
   revalidatePath("/company/browse");
   return result;
+}
+
+// ------------------------------------------------------------ onboarding
+
+const onboardingSchema = z.object({
+  invites: z
+    .array(
+      z.object({
+        email: z.string().trim().toLowerCase().email("One of the invites has an invalid email"),
+        name: z.string().trim().max(80).default(""),
+        role: z.enum(["HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"]),
+      }),
+    )
+    .max(20, "Twenty invites is plenty to start with")
+    .default([]),
+  jobs: z
+    .array(z.string().trim().min(2).max(80))
+    .max(20, "Twenty positions is plenty to start with")
+    .default([]),
+  plan: z.enum(["FREE", "STARTER", "GROWTH", "SCALE"]),
+});
+
+/**
+ * Everything a new company answered, written in one go.
+ *
+ * Invites are collected before a plan is chosen, so an invite that has no seat
+ * yet is stored as a member with no seat rather than thrown away: active false
+ * with joinedAt null, which the team page reads as waiting for a seat. Buying
+ * seats later lets them in without anybody retyping an address.
+ *
+ * Positions become draft role accounts. Draft costs nothing and counts against
+ * nothing, so a free account can plan five hires and open them one at a time.
+ */
+export async function finishCompanyOnboarding(input: unknown) {
+  const ctx = await requirePermission("billing.manage");
+  const parsed = onboardingSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message };
+  const { invites, jobs, plan } = parsed.data;
+
+  const seen = new Set<string>();
+  let invited = 0;
+  for (const invite of invites) {
+    if (seen.has(invite.email)) continue;
+    seen.add(invite.email);
+
+    const existing = await db.user.findUnique({ where: { email: invite.email } });
+    if (existing) {
+      const already = await db.companyMember.findFirst({
+        where: { companyId: ctx.company.id, userId: existing.id },
+      });
+      if (already) continue;
+    }
+
+    const user =
+      existing ??
+      (await db.user.create({
+        data: {
+          email: invite.email,
+          passwordHash: await hashPassword(randomBytes(12).toString("base64url")),
+          type: "COMPANY",
+        },
+      }));
+
+    await db.companyMember.create({
+      data: {
+        companyId: ctx.company.id,
+        userId: user.id,
+        role: invite.role as CompanyRole,
+        title: invite.name,
+        active: false,
+        joinedAt: null,
+      },
+    });
+    invited += 1;
+  }
+
+  let created = 0;
+  for (const title of jobs) {
+    const exists = await db.role.findFirst({
+      where: { companyId: ctx.company.id, kind: "ROLE", title },
+      select: { id: true },
+    });
+    if (exists) continue;
+    await db.role.create({
+      data: { companyId: ctx.company.id, kind: "ROLE", title, status: "DRAFT" },
+    });
+    created += 1;
+  }
+
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "company.onboarded",
+    entityType: "Company",
+    entityId: ctx.company.id,
+    meta: { invited, created, plan },
+  });
+
+  // Free needs no checkout, so the account is ready as soon as this returns.
+  // Anything paid goes through the same checkout the billing page uses.
+  if (plan === "FREE") {
+    await claimWaitingSeats(ctx.company.id);
+    revalidatePath("/company/team");
+    revalidatePath("/company/roles");
+    return { ok: true as const, invited, created, next: "/company/browse" };
+  }
+
+  const seats = Math.max(1 + invited, PLANS.find((p) => p.id === plan)?.includedSeats ?? 1);
+  return {
+    ok: true as const,
+    invited,
+    created,
+    next: `/company/billing/checkout?plan=${plan}&seats=${seats}`,
+  };
+}
+
+/**
+ * Let invited people in, oldest invite first, up to the seats now paid for.
+ * Called after anything that can raise the seat count.
+ */
+export async function claimWaitingSeats(companyId: string) {
+  const company = await db.company.findUniqueOrThrow({
+    where: { id: companyId },
+    select: { seatsPurchased: true },
+  });
+  const used = await db.companyMember.count({ where: { companyId, active: true } });
+  const free = company.seatsPurchased - used;
+  if (free <= 0) return 0;
+
+  const waiting = await db.companyMember.findMany({
+    where: { companyId, active: false, joinedAt: null },
+    orderBy: { invitedAt: "asc" },
+    take: free,
+    select: { id: true },
+  });
+  if (!waiting.length) return 0;
+
+  await db.companyMember.updateMany({
+    where: { id: { in: waiting.map((m) => m.id) } },
+    data: { active: true, joinedAt: new Date() },
+  });
+  return waiting.length;
 }

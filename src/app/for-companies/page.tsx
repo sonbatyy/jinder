@@ -82,7 +82,7 @@ export default function ForCompaniesPage() {
           eyebrow="Role accounts"
           tone="trust"
           title="One account per open position. Never one shared inbox."
-          body="Requirements, queue, pipeline and analytics all live per role. Close one without touching the others, and run twenty in parallel without any of them contaminating each other."
+          body="Requirements, queue, shortlist and analytics all live per role. Close one without touching the others, and run twenty in parallel without any of them contaminating each other."
           bullets={[
             "A ServiceNow developer never lands in the product manager pile",
             "A browse account with no requirements sees every candidate who can be matched",
@@ -109,7 +109,7 @@ export default function ForCompaniesPage() {
           eyebrow="After the match"
           tone="match"
           title="Chat, then escalate without leaving it."
-          body="A mutual yes opens a conversation. Propose a video call or an in person meeting with a time and a place from inside the chat, and the pipeline card moves itself to interview."
+          body="A mutual yes opens a conversation. Propose a video call or an in person meeting with a time and a place from inside the chat, and they move to talking on their own."
           bullets={[
             "Internal notes per candidate, visible to the team by permission",
             "Every move attributed to whoever made it, in an audit trail",
@@ -133,7 +133,7 @@ export default function ForCompaniesPage() {
             items={[
               {
                 title: "A separate account per position",
-                body: "Requirements, queue, pipeline and analytics live per role. Run twenty in parallel without any of them contaminating each other.",
+                body: "Requirements, queue, shortlist and analytics live per role. Run twenty in parallel without any of them contaminating each other.",
               },
               {
                 title: "A queue that shows its work",
@@ -148,8 +148,8 @@ export default function ForCompaniesPage() {
                 body: "A requirement free account over every candidate who can be matched, filtered by skills, location, seniority or availability.",
               },
               {
-                title: "Pipeline and notes",
-                body: "New through to Closed, with internal notes and every move attributed to whoever made it.",
+                title: "Shortlist and notes",
+                body: "Saved, talking, done. Two of the three move on their own, with internal notes and every change attributed to whoever made it.",
               },
               {
                 title: "Funnel analytics",

@@ -21,6 +21,8 @@ export default async function TeamPage() {
   });
 
   const seatsUsed = members.filter((m) => m.active).length;
+  const seatsLeft = ctx.company.seatsPurchased - seatsUsed;
+  const waiting = members.filter((m) => !m.active && !m.joinedAt).length;
   const canInvite = can(ctx.role, "team.invite");
   const canChangeRole = can(ctx.role, "team.changeRole");
   const canDeactivate = can(ctx.role, "team.deactivate");
@@ -47,10 +49,20 @@ export default async function TeamPage() {
         </Card>
       </div>
 
+      {waiting > 0 ? (
+        <Alert tone="warn" title={`${waiting} invited, no seat yet`}>
+          They were invited before there was room for them. Add seats in{" "}
+          <a href="/company/billing" className="font-medium underline">
+            billing
+          </a>{" "}
+          and they are let in automatically, oldest invite first.
+        </Alert>
+      ) : null}
+
       {canInvite ? (
         <InviteForm seatsLeft={ctx.company.seatsPurchased - seatsUsed} />
       ) : (
-        <Alert tone="neutral">Only owners and admins can invite people to the team.</Alert>
+        <Alert tone="neutral">Only the owner and hiring leads can invite people to the team.</Alert>
       )}
 
       <Card>
@@ -61,7 +73,11 @@ export default async function TeamPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate font-medium">{member.title || member.user.email}</p>
-                  {!member.active ? <Badge tone="warn">deactivated</Badge> : null}
+                  {!member.active ? (
+                    <Badge tone="warn">
+                      {member.joinedAt ? "deactivated" : "waiting for a seat"}
+                    </Badge>
+                  ) : null}
                   {member.userId === ctx.user.id ? <Badge tone="accent">you</Badge> : null}
                 </div>
                 <p className="truncate text-sm text-muted">{member.user.email}</p>
@@ -100,9 +116,15 @@ export default async function TeamPage() {
                   <input type="hidden" name="active" value={member.active ? "false" : "true"} />
                   <button
                     type="submit"
-                    className="h-8 rounded-lg px-2.5 text-sm text-muted hover:bg-surface-2 hover:text-text"
+                    disabled={!member.active && seatsLeft <= 0}
+                    title={
+                      !member.active && seatsLeft <= 0
+                        ? "Every seat is in use. Add one in billing first."
+                        : undefined
+                    }
+                    className="h-8 rounded-lg px-2.5 text-sm text-muted hover:bg-surface-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                   >
-                    {member.active ? "Deactivate" : "Reactivate"}
+                    {member.active ? "Deactivate" : member.joinedAt ? "Reactivate" : "Give a seat"}
                   </button>
                 </form>
               ) : null}

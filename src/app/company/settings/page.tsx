@@ -28,7 +28,7 @@ export default async function CompanySettingsPage() {
       />
 
       {!can(ctx.role, "company.edit") ? (
-        <Alert tone="warn">Only owners and admins can edit the company profile.</Alert>
+        <Alert tone="warn">Only the owner and hiring leads can edit the company profile.</Alert>
       ) : null}
 
       <CompanyForm

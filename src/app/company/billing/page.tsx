@@ -14,7 +14,7 @@ export default async function BillingPage() {
   if (!can(ctx.role, "billing.view"))
     return (
       <Alert tone="warn" title="Not your area">
-        Only owners and admins can see billing.
+        Only the owner and hiring leads can see billing.
       </Alert>
     );
 

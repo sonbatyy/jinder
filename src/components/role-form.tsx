@@ -93,7 +93,7 @@ export function RoleForm({
               <option value="PRINCIPAL">Principal</option>
             </Select>
           </Field>
-          <Field label="Work type" required hint="Recruiters and candidates both filter on this.">
+          <Field label="Work type" required hint="Both sides filter on this.">
             <Select name="workType" defaultValue={values.workType} required>
               {WORK_TYPES.map((w) => (
                 <option key={w} value={w}>

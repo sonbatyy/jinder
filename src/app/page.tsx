@@ -87,7 +87,7 @@ export default async function LandingPage() {
               { n: "01", t: "Build the profile", d: "Upload a CV and the profile fills itself in. Review, edit, and watch the strength meter climb." },
               { n: "02", t: "Swipe both ways", d: "Candidates swipe on roles. Recruiters work a ranked queue per role. Undo is one tap away." },
               { n: "03", t: "Match opens chat", d: "Mutual interest unlocks a conversation inside jinder. No cold outreach, no ghost inboxes." },
-              { n: "04", t: "Escalate", d: "Propose a video call or an in-person meeting straight from the chat, and move the card down the pipeline." },
+              { n: "04", t: "Escalate", d: "Propose a video call or an in person meeting straight from the chat, and mark it done when you have decided." },
             ].map((s) => (
               <li key={s.n}>
                 <Card className="h-full p-5">

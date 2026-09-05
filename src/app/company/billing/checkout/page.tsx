@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Checkout" };
 export default async function CheckoutPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string }>;
+  searchParams: Promise<{ plan?: string; seats?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireMembership();
@@ -31,6 +31,14 @@ export default async function CheckoutPage({
     where: { companyId: ctx.company.id, active: true },
   });
 
+  // Onboarding arrives with the seat count it worked out from the invites, so
+  // the number is already right when the page opens.
+  const waiting = await db.companyMember.count({
+    where: { companyId: ctx.company.id, active: false, joinedAt: null },
+  });
+  const asked = Number(sp.seats);
+  const suggestedSeats = Number.isFinite(asked) && asked > 0 ? Math.min(200, asked) : activeMembers + waiting;
+
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
@@ -48,7 +56,7 @@ export default async function CheckoutPage({
           includedRoles: plan.includedRoles,
         }}
         currentPlan={ctx.company.plan}
-        currentSeats={ctx.company.seatsPurchased}
+        currentSeats={Math.max(ctx.company.seatsPurchased, suggestedSeats)}
         activeMembers={activeMembers}
       />
     </div>

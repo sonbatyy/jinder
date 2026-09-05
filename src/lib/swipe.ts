@@ -59,7 +59,7 @@ export async function recordSwipe(params: {
 
   if (direction === "LEFT") return { matched: false };
 
-  // A right-swipe from the company also drops the candidate into the pipeline.
+  // A right swipe from the company also puts the candidate on the shortlist.
   if (actor === "ROLE") {
     await db.pipelineCard.upsert({
       where: { roleId_candidateId: { roleId, candidateId } },

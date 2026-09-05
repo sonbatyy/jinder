@@ -228,6 +228,86 @@ export async function getRoleQueue(
 
 // ------------------------------------------------------------ privacy
 
+/**
+ * One queue across every open role at once.
+ *
+ * The other half of the two ways to look for somebody: rather than picking a
+ * position first, this asks the simpler question, does this person fit any of
+ * the jobs I am hiring for. Each candidate is scored against every open role
+ * and kept at their best one, so a full stack engineer shows up once, under
+ * the role they suit most, instead of once per role.
+ */
+export async function getAllRolesQueue(
+  companyId: string,
+  opts: { sort?: SortMode; fullPool?: boolean } = {},
+): Promise<{ roles: FullRole[]; entries: (QueueEntry & { role: FullRole })[]; hiddenCount: number }> {
+  const roles = await db.role.findMany({
+    where: { companyId, kind: "ROLE", status: "OPEN" },
+    include: roleInclude,
+    orderBy: { createdAt: "desc" },
+  });
+  if (roles.length === 0) return { roles, entries: [], hiddenCount: 0 };
+
+  const roleIds = roles.map((r) => r.id);
+  const [candidates, swipes, matches, cards] = await Promise.all([
+    db.candidateProfile.findMany({
+      where: {
+        strengthScore: { gte: MIN_STRENGTH_TO_MATCH },
+        availability: { in: ["ACTIVELY_LOOKING", "OPEN"] },
+        user: { status: "ACTIVE" },
+      },
+      include: candidateInclude,
+      take: 500,
+    }),
+    db.swipe.findMany({ where: { roleId: { in: roleIds }, undone: false } }),
+    db.match.findMany({ where: { roleId: { in: roleIds } }, select: { candidateId: true } }),
+    db.pipelineCard.findMany({ where: { roleId: { in: roleIds } } }),
+  ]);
+
+  const inputs = roles.map((role) => ({ role, input: toRoleInput(role) }));
+  const likedByCandidate = new Map(
+    swipes
+      .filter((s) => s.actor === "CANDIDATE" && s.direction === "RIGHT")
+      .map((s) => [s.candidateId, s.createdAt] as const),
+  );
+  const matchedIds = new Set(matches.map((m) => m.candidateId));
+  const cardKey = new Map(cards.map((c) => [`${c.roleId}:${c.candidateId}`, c]));
+
+  let hiddenCount = 0;
+  const entries: (QueueEntry & { role: FullRole })[] = [];
+
+  for (const candidate of candidates) {
+    const candidateInput = toCandidateInput(candidate);
+    let best: { role: FullRole; score: MatchScore } | null = null;
+    for (const { role, input } of inputs) {
+      const score = scoreMatch(candidateInput, input);
+      if (!best || score.score > best.score.score) best = { role, score };
+    }
+    if (!best) continue;
+    if (!best.score.eligible && !opts.fullPool) {
+      hiddenCount += 1;
+      continue;
+    }
+    const card = cardKey.get(`${best.role.id}:${candidate.id}`);
+    entries.push({
+      candidate,
+      role: best.role,
+      score: best.score,
+      likedAt: likedByCandidate.get(candidate.id) ?? null,
+      boosted: candidate.boostActive && (!candidate.boostUntil || candidate.boostUntil > new Date()),
+      matched: matchedIds.has(candidate.id),
+      card: card ? { stage: card.stage, shortlisted: card.shortlisted } : null,
+    });
+  }
+
+  const ranked = rank(
+    entries.map((e) => ({ ...e, createdAt: e.candidate.createdAt, strengthScore: e.candidate.strengthScore })),
+    opts.sort ?? "recommended",
+  );
+
+  return { roles, entries: ranked, hiddenCount };
+}
+
 export type PublicCandidate = {
   id: string;
   displayName: string;

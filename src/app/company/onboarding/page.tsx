@@ -1,48 +1,31 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { requireMembership } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { ButtonLink, Card, CardHeader, PageHeader } from "@/components/ui";
-import { CompanyForm } from "../settings/company-form";
+import { PageHeader } from "@/components/ui";
+import { CompanyOnboardingFlow } from "./flow";
 
 export const metadata: Metadata = { title: "Set up your company" };
 
 export default async function CompanyOnboardingPage() {
   const ctx = await requireMembership();
-  const company = await db.company.findUniqueOrThrow({ where: { id: ctx.company.id } });
+
+  // Only the owner sets the account up, because two of the three questions
+  // spend money. Anybody invited later lands straight in the product.
+  if (ctx.role !== "OWNER") redirect("/company/browse");
+
+  const company = await db.company.findUniqueOrThrow({
+    where: { id: ctx.company.id },
+    select: { name: true },
+  });
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         title={`Welcome to jinder, ${company.name}`}
-        description="Two steps: tell candidates who you are, then create the first role account."
+        description="Three questions and you are in. You can change every answer afterwards."
       />
-
-      <CompanyForm
-        readOnly={false}
-        company={{
-          name: company.name,
-          website: company.website ?? "",
-          logoUrl: company.logoUrl ?? "",
-          industry: company.industry,
-          sizeLabel: company.sizeLabel,
-          description: company.description,
-          culture: company.culture,
-          benefits: company.benefits,
-        }}
-      />
-
-      <Card>
-        <CardHeader
-          title="Then: your first role account"
-          description="One account per open position, each with its own requirements and its own queue."
-        />
-        <div className="flex flex-wrap gap-3 p-5">
-          <ButtonLink href="/company/roles/new">Create a role account</ButtonLink>
-          <ButtonLink href="/company/browse" tone="neutral">
-            Look around first
-          </ButtonLink>
-        </div>
-      </Card>
+      <CompanyOnboardingFlow companyName={company.name} />
     </div>
   );
 }

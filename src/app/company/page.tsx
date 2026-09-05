@@ -121,7 +121,7 @@ export default async function CompanyDashboard() {
       {ctx.role === "OBSERVER" ? (
         <Alert tone="neutral">
           You have viewer access: you can read queues, candidates and analytics, but not swipe, message
-          or change the pipeline.
+          or change anybody's status.
         </Alert>
       ) : null}
     </div>

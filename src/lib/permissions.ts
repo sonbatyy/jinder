@@ -21,7 +21,7 @@ export const PERMISSIONS = {
   "candidate.swipe": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
   "candidate.note": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
   "candidate.noteRead": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
-  "pipeline.move": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
+  "shortlist.move": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
   "chat.send": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
   "meeting.propose": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER"],
   "analytics.view": ["OWNER", "HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"],

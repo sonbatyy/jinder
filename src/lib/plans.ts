@@ -53,11 +53,11 @@ export const PLANS: PlanSpec[] = [
     tagline: "Two roles, four seats",
     bestFor: "A small team hiring in parallel",
     detail:
-      "Two open roles at once, each with its own queue and pipeline, and four seats so a recruiter, a hiring manager and an observer can all be in it. Adds shortlists and pipeline stages, plus ten credits a month for the profiles that are genuinely hard to find.",
+      "Two open roles at once, each with its own queue and shortlist, and four seats so a hiring lead, two hiring managers and an observer can all be in it. Adds shortlists, plus ten credits a month for the profiles that are genuinely hard to find.",
     features: [
       "2 active role accounts",
       "4 seats, then €39 each",
-      "Shortlists and pipeline stages",
+      "Shortlists shared across the team",
       "10 credits a month",
     ],
   },
@@ -71,7 +71,7 @@ export const PLANS: PlanSpec[] = [
     monthlyCredits: 40,
     highlight: true,
     tagline: "Six roles, eight seats",
-    bestFor: "A hiring team running a real pipeline",
+    bestFor: "A team hiring continuously",
     detail:
       "Six roles and eight seats, which is where most teams settle once hiring is continuous rather than occasional. Adds browse across everyone without a role, interview scheduling, funnel analytics per role and a branding page candidates see on your cards.",
     features: [

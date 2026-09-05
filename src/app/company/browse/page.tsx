@@ -1,30 +1,31 @@
 import type { Metadata } from "next";
 import { requireMembership, can } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { candidateInclude, getRoleQueue, toPublicCandidate } from "@/lib/queries";
+import { candidateInclude, getAllRolesQueue, getRoleQueue, toPublicCandidate } from "@/lib/queries";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
-import { RANKING_DISCLOSURE, SORT_MODES, type SortMode } from "@/lib/matching/ranking";
+import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
 import { CandidateCard } from "@/components/candidate-card";
-import { Badge, EmptyState, PageHeader } from "@/components/ui";
-import { BrowseFilters } from "./filters";
+import { Badge, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
+import { BrowseFilters, type BrowseMode } from "./filters";
 import { SaveActions } from "./save-actions";
-import { QueueList } from "../roles/[roleId]/queue/queue-list";
+import { QueueList, type QueueItem } from "../roles/[roleId]/queue/queue-list";
 import type { Prisma } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Find candidates" };
 
 /**
- * One place to look at people.
+ * Two ways to look for somebody, and nothing else on the page.
  *
- * With no role selected this is every candidate who can be matched, filtered however you
- * like. Pick a role from the same control and it becomes that role's ranked
- * queue, with scores and the swipe actions, without going anywhere else.
- * Browsing and working a queue were two pages doing one job.
+ * Anyone is a plain search across every candidate. My roles scores people
+ * against the jobs you are running, either all of them at once (each person
+ * shown under whichever role suits them best) or one role at a time, with the
+ * swipe actions that can actually produce a match.
  */
 export default async function BrowsePage({
   searchParams,
 }: {
   searchParams: Promise<{
+    mode?: string;
     role?: string;
     q?: string;
     skills?: string;
@@ -33,82 +34,125 @@ export default async function BrowsePage({
     remote?: string;
     availability?: string;
     workType?: string;
-    sort?: string;
-    pool?: string;
-    reviewed?: string;
+    everything?: string;
   }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireMembership();
 
   const roles = await db.role.findMany({
-    where: { companyId: ctx.company.id, kind: "ROLE" },
-    select: { id: true, title: true, status: true },
+    where: { companyId: ctx.company.id, kind: "ROLE", status: "OPEN" },
+    select: { id: true, title: true },
     orderBy: { createdAt: "desc" },
   });
 
   const selected = sp.role && roles.some((r) => r.id === sp.role) ? sp.role : null;
+  // A role in the address bar means the roles mode, whatever the mode says.
+  const mode: BrowseMode = sp.mode === "roles" || selected ? "roles" : "anyone";
+  const showEverything = sp.everything === "1";
+  const canSwipe = can(ctx.role, "candidate.swipe");
 
-  // ---------------------------------------------------------- role selected
-  if (selected) {
-    const sort = (SORT_MODES.find((m) => m.value === sp.sort)?.value ?? "recommended") as SortMode;
-    const { role, entries, hiddenCount } = await getRoleQueue(selected, {
-      sort,
-      fullPool: sp.pool === "all",
-      includeSwiped: sp.reviewed === "1",
-    });
+  // ------------------------------------------------------------- my roles
+  if (mode === "roles") {
+    if (roles.length === 0) {
+      const drafts = await db.role.count({
+        where: { companyId: ctx.company.id, kind: "ROLE", status: "DRAFT" },
+      });
+      return (
+        <div className="space-y-5">
+          <Header />
+          <BrowseFilters initial={sp} mode={mode} roles={roles} selectedRole={null} />
+          <EmptyState
+            icon="＋"
+            title={drafts > 0 ? "Your positions are still drafts" : "No open roles yet"}
+            description={
+              drafts > 0
+                ? `You named ${drafts} position${drafts === 1 ? "" : "s"} when you signed up. Add the requirements to one and open it, and this becomes a ranked queue of people who fit it.`
+                : "A role holds the requirements for one position, and it is what lets a yes from you become a match. Write one and this becomes a ranked queue."
+            }
+            action={
+              drafts > 0 ? (
+                <ButtonLink href="/company/roles">Finish a draft</ButtonLink>
+              ) : (
+                <ButtonLink href="/company/roles/new">Create a role</ButtonLink>
+              )
+            }
+          />
+        </div>
+      );
+    }
 
-    const matchedIds = new Set(entries.filter((e) => e.matched).map((e) => e.candidate.id));
-    const items = entries.map((entry) => ({
-      candidate: toPublicCandidate(entry.candidate, matchedIds.has(entry.candidate.id)),
-      score: entry.score,
-      likedYou: !!entry.likedAt,
-      boosted: entry.boosted,
-      matched: entry.matched,
-      shortlisted: entry.card?.shortlisted ?? false,
-      stage: entry.card?.stage ?? null,
-    }));
+    let items: QueueItem[] = [];
+    let hiddenCount = 0;
+    let summary = "";
+
+    if (selected) {
+      const queue = await getRoleQueue(selected, { fullPool: showEverything });
+      hiddenCount = queue.hiddenCount;
+      summary = `Ranked for ${queue.role.title}.`;
+      items = queue.entries.map((entry) => ({
+        candidate: toPublicCandidate(entry.candidate, entry.matched),
+        score: entry.score,
+        likedYou: !!entry.likedAt,
+        boosted: entry.boosted,
+        matched: entry.matched,
+        shortlisted: entry.card?.shortlisted ?? false,
+        stage: entry.card?.stage ?? null,
+      }));
+    } else {
+      const queue = await getAllRolesQueue(ctx.company.id, { fullPool: showEverything });
+      hiddenCount = queue.hiddenCount;
+      summary = `Scored against all ${roles.length} of your open roles, each person shown under the one they fit best.`;
+      items = queue.entries.map((entry) => ({
+        candidate: toPublicCandidate(entry.candidate, entry.matched),
+        score: entry.score,
+        likedYou: !!entry.likedAt,
+        boosted: entry.boosted,
+        matched: entry.matched,
+        shortlisted: entry.card?.shortlisted ?? false,
+        stage: entry.card?.stage ?? null,
+        roleId: entry.role.id,
+        roleTitle: entry.role.title,
+      }));
+    }
 
     return (
       <div className="space-y-5">
-        <PageHeader
-          title="Find candidates"
-          description={`Ranked for ${role.title}. Strongest fit first, and you can reorder or open everyone at any time.`}
-        />
-
+        <Header />
         <BrowseFilters
           initial={sp}
+          mode={mode}
           roles={roles}
           selectedRole={selected}
-          sort={sort}
-          fullPool={sp.pool === "all"}
-          includeReviewed={sp.reviewed === "1"}
+          showEverything={showEverything}
           hiddenCount={hiddenCount}
         />
 
-        <p className="text-sm text-muted">
-          {items.length} candidate{items.length === 1 ? "" : "s"}
-        </p>
-        <p className="-mt-3 text-xs leading-relaxed text-faint">{RANKING_DISCLOSURE}</p>
+        <div>
+          <p className="text-sm text-muted">
+            {items.length} {items.length === 1 ? "person" : "people"}. {summary}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-faint">{RANKING_DISCLOSURE}</p>
+        </div>
 
         {items.length === 0 ? (
           <EmptyState
             icon="◷"
-            title="Nobody in this view"
+            title="Nobody here yet"
             description={
               hiddenCount > 0
-                ? `${hiddenCount} candidates sit below this role's bar. Turn on everyone to see and judge them yourself.`
-                : "No candidates match this role yet. Loosen a must have, or check back as new profiles arrive."
+                ? `${hiddenCount} people sit below the bar your roles set. Tick show everyone and judge them yourself.`
+                : "No candidate clears these roles yet. Loosen a must have, or check back as new profiles arrive."
             }
           />
         ) : (
-          <QueueList roleId={selected} items={items} canSwipe={can(ctx.role, "candidate.swipe")} />
+          <QueueList roleId={selected ?? roles[0].id} items={items} canSwipe={canSwipe} />
         )}
       </div>
     );
   }
 
-  // ---------------------------------------------------------- whole pool
+  // --------------------------------------------------------------- anyone
   const skillNames = (sp.skills ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
   const where: Prisma.CandidateProfileWhereInput = {
@@ -138,7 +182,6 @@ export default async function BrowsePage({
       : {}),
   };
 
-  const openRoles = roles.filter((r) => r.status === "OPEN");
   const browseRole = await db.role.findFirst({
     where: { companyId: ctx.company.id, kind: "BROWSE" },
     select: { id: true },
@@ -167,22 +210,19 @@ export default async function BrowsePage({
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Find candidates"
-        description="Every candidate who can be matched. Filter it, or pick a role to see it ranked and start swiping."
-      />
-
-      <BrowseFilters initial={sp} roles={roles} selectedRole={null} />
+      <Header />
+      <BrowseFilters initial={sp} mode={mode} roles={roles} selectedRole={null} />
 
       <p className="text-sm text-muted">
-        {candidates.length} candidate{candidates.length === 1 ? "" : "s"}
-        {candidates.length === 60 ? ", showing the first 60" : ""}
+        {candidates.length} {candidates.length === 1 ? "person" : "people"}
+        {candidates.length === 60 ? ", showing the first 60" : ""}. No scores here, because a score
+        only means something against a role.
       </p>
 
       {candidates.length === 0 ? (
         <EmptyState
           icon="⌕"
-          title="Nothing matched those filters"
+          title="Nothing matched that search"
           description="Try removing a skill or widening the location."
         />
       ) : (
@@ -210,8 +250,8 @@ export default async function BrowsePage({
                 <SaveActions
                   candidateId={c.id}
                   saved={savedIds.has(c.id)}
-                  roles={openRoles.map((r) => ({ id: r.id, title: r.title }))}
-                  canAct={can(ctx.role, "candidate.swipe")}
+                  roles={roles}
+                  canAct={canSwipe}
                 />
               }
             />
@@ -219,5 +259,14 @@ export default async function BrowsePage({
         </div>
       )}
     </div>
+  );
+}
+
+function Header() {
+  return (
+    <PageHeader
+      title="Find candidates"
+      description="Search everybody, or see who fits the jobs you are hiring for."
+    />
   );
 }
