@@ -12,6 +12,7 @@ import { recordSwipe, undoLastSwipe } from "@/lib/swipe";
 import { slugifySkill } from "@/lib/cv/vocabulary";
 import { getCvParser, type ParsedCv } from "@/lib/cv";
 import { flags } from "@/lib/flags";
+import { desiredRoleLimit } from "@/lib/plans";
 import type { Availability, RemotePref, Seniority, SkillLevel, WorkType } from "@prisma/client";
 
 export type ActionState = { error?: string; ok?: string };
@@ -87,18 +88,11 @@ async function maybeIssueReferralReward(refereeUserId: string, score: number) {
 
 // ------------------------------------------------------------ profile
 
-const csv = (v: FormDataEntryValue | null) =>
-  String(v ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
 const profileSchema = z.object({
   fullName: z.string().trim().min(2, "Name is required"),
   headline: z.string().trim().max(120).default(""),
   bio: z.string().trim().max(2000).default(""),
   location: z.string().trim().max(120).default(""),
-  photoUrl: z.string().trim().url("Photo must be a valid URL").or(z.literal("")).default(""),
   availability: z.enum(["ACTIVELY_LOOKING", "OPEN", "NOT_LOOKING"]),
   remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
   seniority: z.enum(["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL"]).or(z.literal("")),
@@ -112,6 +106,18 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
 
+  const current = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
+  const boosted = current.boostActive && (!current.boostUntil || current.boostUntil > new Date());
+  const limit = desiredRoleLimit(boosted);
+  const desiredRoles = formData.getAll("desiredRoles").map(String).filter(Boolean);
+  if (desiredRoles.length > limit) {
+    return {
+      error: boosted
+        ? `Boost lets you search for up to ${limit} roles at once.`
+        : "On the free plan you can search for one role at a time. Boost lets you search for up to five.",
+    };
+  }
+
   await db.candidateProfile.update({
     where: { id: profileId },
     data: {
@@ -119,15 +125,13 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
       headline: d.headline,
       bio: d.bio,
       location: d.location,
-      photoUrl: d.photoUrl || null,
       availability: d.availability as Availability,
       remotePref: d.remotePref as RemotePref,
       seniority: d.seniority ? (d.seniority as Seniority) : null,
       salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
       salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
-      desiredRoles: formData.getAll("desiredRoles").map(String).filter(Boolean),
+      desiredRoles,
       workTypes: (formData.getAll("workTypes").map(String).filter(Boolean) as WorkType[]) ?? [],
-      industries: csv(formData.get("industries")),
     },
   });
 
@@ -252,6 +256,29 @@ export async function addEducation(formData: FormData) {
 export async function removeEducation(formData: FormData) {
   const { profileId } = await requireCandidate();
   await db.education.deleteMany({ where: { id: String(formData.get("id")), profileId } });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function addCertification(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) return;
+  await db.certification.create({
+    data: {
+      profileId,
+      name,
+      issuer: String(formData.get("issuer") ?? ""),
+      issuedAt: formData.get("issuedAt") ? new Date(String(formData.get("issuedAt"))) : null,
+    },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function removeCertification(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.certification.deleteMany({ where: { id: String(formData.get("id")), profileId } });
   await refreshStrength(profileId);
   revalidatePath("/candidate/profile");
 }
@@ -422,4 +449,74 @@ export async function undoMySwipe() {
   const result = await undoLastSwipe({ actor: "CANDIDATE", candidateId: profileId, actorUserId: user.id });
   revalidatePath("/candidate/discover");
   return result.undone ? { ok: true as const } : { ok: false as const, reason: result.reason };
+}
+
+
+// ------------------------------------------------------------ documents
+
+const MAX_UPLOAD_BYTES = 5_000_000;
+
+const ACCEPTED: Record<"CV" | "PHOTO" | "CERTIFICATE", string[]> = {
+  CV: ["application/pdf"],
+  PHOTO: ["image/jpeg", "image/png", "image/webp"],
+  CERTIFICATE: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+};
+
+/**
+ * Stores a file against the profile.
+ *
+ * The CV is kept as the candidate uploaded it rather than being parsed and
+ * thrown away: a recruiter reading the real document is worth more than our
+ * summary of it, and the parse is only ever a convenience for filling fields.
+ *
+ * Photo and CV are single: uploading replaces the previous one.
+ */
+export async function uploadDocument(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { profileId, user } = await requireCandidate();
+
+  const kind = String(formData.get("kind") ?? "") as "CV" | "PHOTO" | "CERTIFICATE";
+  if (!(kind in ACCEPTED)) return { error: "Unknown document type" };
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a file first" };
+  if (file.size > MAX_UPLOAD_BYTES)
+    return { error: `That file is ${(file.size / 1e6).toFixed(1)} MB. The limit is 5 MB.` };
+  if (!ACCEPTED[kind].includes(file.type))
+    return {
+      error:
+        kind === "PHOTO"
+          ? "Photos must be a JPEG, PNG or WebP."
+          : kind === "CV"
+            ? "Your CV must be a PDF."
+            : "Certificates must be a PDF or an image.",
+    };
+
+  const data = Buffer.from(await file.arrayBuffer());
+
+  if (kind === "CV" || kind === "PHOTO") {
+    await db.candidateDocument.deleteMany({ where: { profileId, kind } });
+  }
+
+  await db.candidateDocument.create({
+    data: { profileId, kind, fileName: file.name, mimeType: file.type, size: file.size, data },
+  });
+
+  await refreshStrength(profileId);
+  await audit({
+    actorId: user.id,
+    action: "document.upload",
+    entityType: "CandidateDocument",
+    meta: { kind, size: file.size },
+  });
+  revalidatePath("/candidate/profile");
+  return { ok: kind === "CV" ? "CV attached." : kind === "PHOTO" ? "Photo updated." : "Certificate attached." };
+}
+
+export async function deleteDocument(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.candidateDocument.deleteMany({
+    where: { id: String(formData.get("id")), profileId },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
 }

@@ -108,6 +108,20 @@ export const PLANS: PlanSpec[] = [
 
 export const CANDIDATE_BOOST_PRICE = 9;
 
+/**
+ * How many job titles a candidate can be searching for at once.
+ *
+ * Free is deliberately one: a focused search produces better matches than a
+ * scattergun, and it gives Boost something worth paying for beyond queue
+ * position. Boost widens the search, so a paying candidate is put in front of
+ * more roles rather than merely ahead of other people in the same queue.
+ */
+export const DESIRED_ROLE_LIMIT = { free: 1, boosted: 5 } as const;
+
+export function desiredRoleLimit(boosted: boolean) {
+  return boosted ? DESIRED_ROLE_LIMIT.boosted : DESIRED_ROLE_LIMIT.free;
+}
+
 export function planById(id: BillingPlan): PlanSpec {
   return PLANS.find((p) => p.id === id) ?? PLANS[0];
 }

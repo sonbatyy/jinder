@@ -16,6 +16,7 @@ export const candidateInclude = {
   certifications: true,
   languages: true,
   links: true,
+  documents: { select: { id: true, kind: true }, where: { kind: "PHOTO" } },
 } satisfies Prisma.CandidateProfileInclude;
 
 export type FullCandidate = Prisma.CandidateProfileGetPayload<{ include: typeof candidateInclude }>;
@@ -62,7 +63,7 @@ export function toCandidateInput(c: FullCandidate): CandidateInput {
     salaryMin: c.salaryMin,
     salaryMax: c.salaryMax,
     desiredRoles: c.desiredRoles,
-    industries: c.industries,
+    industries: [],
     yearsExperience: yearsOfExperience(c.experiences),
     skills: c.skills.map((s) => ({
       skillId: s.skillId,
@@ -121,7 +122,15 @@ export async function getRoleDeck(profileId: string, limit = 25): Promise<RoleCa
   const seen = new Set(swiped.map((s) => s.roleId));
 
   const roles = await db.role.findMany({
-    where: { status: "OPEN", kind: "ROLE", id: { notIn: [...seen] } },
+    where: {
+      status: "OPEN",
+      kind: "ROLE",
+      id: { notIn: [...seen] },
+      // A candidate searching for a title only sees that title. On the free
+      // plan that is one job at a time; Boost widens the list, which is the
+      // thing being paid for.
+      ...(profile.desiredRoles.length ? { title: { in: profile.desiredRoles } } : {}),
+    },
     include: roleInclude,
     orderBy: { createdAt: "desc" },
     take: 120,
@@ -260,7 +269,8 @@ export function toPublicCandidate(c: FullCandidate, revealed: boolean): PublicCa
     displayName: hide ? "Confidential candidate" : c.fullName,
     headline: c.headline,
     bio: c.bio,
-    photoUrl: hide ? null : c.photoUrl,
+    // Served through the authenticated document route, never a raw file path.
+    photoUrl: hide ? null : (c.documents[0] ? `/api/documents/${c.documents[0].id}` : c.photoUrl),
     location: c.location,
     confidential: c.confidential,
     revealed,

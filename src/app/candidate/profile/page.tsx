@@ -4,14 +4,18 @@ import { db } from "@/lib/db";
 import { candidateInclude, yearsOfExperience } from "@/lib/queries";
 import { computeStrength, MIN_STRENGTH_TO_MATCH, strengthBand } from "@/lib/profile-strength";
 import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
+import { desiredRoleLimit } from "@/lib/plans";
 import { Badge, Card, CardHeader, Meter, PageHeader } from "@/components/ui";
 import { ProfileForm } from "./profile-form";
+import { ProfileUploads } from "./uploads";
 import {
+  addCertification,
   addEducation,
   addExperience,
   addLanguage,
   addLink,
   addSkill,
+  removeCertification,
   removeEducation,
   removeExperience,
   removeLanguage,
@@ -29,10 +33,31 @@ export default async function ProfilePage() {
     include: candidateInclude,
   });
 
+  const boosted = profile.boostActive && (!profile.boostUntil || profile.boostUntil > new Date());
+  const roleLimit = desiredRoleLimit(boosted);
+
+  const documents = await db.candidateDocument.findMany({
+    where: { profileId },
+    select: { id: true, kind: true, fileName: true, size: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+  const shape = (d: (typeof documents)[number]) => ({
+    id: d.id,
+    kind: d.kind,
+    fileName: d.fileName,
+    size: d.size,
+    createdAt: d.createdAt.toISOString(),
+  });
+  const docs = {
+    photo: documents.filter((d) => d.kind === "PHOTO").map(shape)[0] ?? null,
+    cv: documents.filter((d) => d.kind === "CV").map(shape)[0] ?? null,
+    certificates: documents.filter((d) => d.kind === "CERTIFICATE").map(shape),
+  };
+
   const strength = computeStrength({
     headline: profile.headline,
     bio: profile.bio,
-    photoUrl: profile.photoUrl,
+    photoUrl: docs.photo ? `/api/documents/${docs.photo.id}` : null,
     location: profile.location,
     seniority: profile.seniority,
     salaryMin: profile.salaryMin,
@@ -54,21 +79,28 @@ export default async function ProfilePage() {
           description="This is what a recruiter sees when your card comes up in their queue."
         />
 
+        <ProfileUploads
+          fullName={profile.fullName}
+          photo={docs.photo}
+          cv={docs.cv}
+          certificates={docs.certificates}
+        />
+
         <ProfileForm
           profile={{
             fullName: profile.fullName,
             headline: profile.headline,
             bio: profile.bio,
             location: profile.location,
-            photoUrl: profile.photoUrl ?? "",
             availability: profile.availability,
             remotePref: profile.remotePref,
             seniority: profile.seniority ?? "",
             salaryMin: profile.salaryMin,
             salaryMax: profile.salaryMax,
             desiredRoles: profile.desiredRoles,
+            roleLimit,
+            boosted,
             workTypes: profile.workTypes,
-            industries: profile.industries,
           }}
         />
 
@@ -164,6 +196,25 @@ export default async function ProfilePage() {
             { name: "degree", label: "Degree", placeholder: "MSc Computer Science" },
             { name: "field", label: "Field", placeholder: "Distributed systems" },
             { name: "endYear", label: "Graduation year", type: "number", placeholder: "2019" },
+          ]}
+        />
+
+        <RepeaterSection
+          title="Certifications and courses"
+          description="Anything you have earned: a certification, a course, an accreditation."
+          addAction={addCertification}
+          removeAction={removeCertification}
+          items={profile.certifications.map((c) => ({
+            id: c.id,
+            primary: c.name,
+            secondary: c.issuer,
+            meta: c.issuedAt ? String(c.issuedAt.getFullYear()) : "",
+            body: "",
+          }))}
+          fields={[
+            { name: "name", label: "What you earned", required: true, placeholder: "AWS Solutions Architect" },
+            { name: "issuer", label: "Who issued it", placeholder: "Amazon Web Services" },
+            { name: "issuedAt", label: "Date", type: "date" },
           ]}
         />
 

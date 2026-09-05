@@ -58,7 +58,7 @@ export default async function CandidateSettingsPage() {
         <Card>
           <CardHeader
             title="Boost"
-            description={`€${CANDIDATE_BOOST_PRICE}/month. Puts your likes at the top of the recruiter's queue.`}
+            description={`€${CANDIDATE_BOOST_PRICE}/month. Search five job titles at once instead of one. Your likes also top the recruiter's queue.`}
             action={profile.boostActive ? <Badge tone="brand">Active</Badge> : null}
           />
           <div className="space-y-4 p-5">

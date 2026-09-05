@@ -144,6 +144,14 @@ enum ContactTopic {
   OTHER
 }
 
+/// What a stored file is. Kept in one table so access control lives in one
+/// place rather than being reimplemented per file type.
+enum DocumentKind {
+  CV
+  PHOTO
+  CERTIFICATE
+}
+
 enum ConsentKind {
   TERMS
   DATA_PROCESSING
@@ -209,7 +217,6 @@ model CandidateProfile {
   desiredRoles   String[]    @default([])
   /// Freelance, contract, full time and so on. Recruiters filter on this.
   workTypes      WorkType[]  @default([FULL_TIME])
-  industries     String[]    @default([])
   verticalIds    String[]    @default([])
 
   /// Confidential mode hides name, photo and current employer until a match (spec §3).
@@ -224,6 +231,7 @@ model CandidateProfile {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  documents      CandidateDocument[]
   experiences    Experience[]
   educations     Education[]
   skills         CandidateSkill[]
@@ -691,4 +699,24 @@ model ContactMessage {
   createdAt DateTime     @default(now())
 
   @@index([handled, createdAt])
+}
+
+/// Files attached to a profile: the CV as uploaded, a photo, certificates.
+///
+/// Bytes live in the row rather than on disk so the app stays portable across
+/// hosts with no volume to mount. That is a deliberate trade for a product at
+/// this size; past a few thousand candidates these move to object storage and
+/// this row keeps only the key.
+model CandidateDocument {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  kind      DocumentKind
+  fileName  String
+  mimeType  String
+  size      Int
+  data      Bytes
+  createdAt DateTime         @default(now())
+
+  @@index([profileId, kind])
 }

@@ -72,7 +72,7 @@ export default function PricingPage() {
               </p>
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 {flags.candidateBoost
-                  ? "Puts your likes at the top of the recruiter's queue. It changes your position, never your score."
+                  ? "Search for up to five job titles at once instead of one, so you reach far more roles. Your likes also sit at the top of the recruiter's queue."
                   : "Switched off in this deployment. Everybody is queued on merit alone."}
               </p>
             </Card>

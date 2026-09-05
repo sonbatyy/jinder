@@ -12,15 +12,15 @@ export type ProfileFormValues = {
   headline: string;
   bio: string;
   location: string;
-  photoUrl: string;
   availability: string;
   remotePref: string;
   seniority: string;
   salaryMin: number | null;
   salaryMax: number | null;
   desiredRoles: string[];
+  roleLimit: number;
+  boosted: boolean;
   workTypes: string[];
-  industries: string[];
 };
 
 export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
@@ -53,10 +53,6 @@ export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
 
         <Field label="About you" hint="A short paragraph beats a long one.">
           <Textarea name="bio" defaultValue={profile.bio} rows={5} maxLength={2000} />
-        </Field>
-
-        <Field label="Photo URL" hint="Optional. Hidden while confidential mode is on.">
-          <Input name="photoUrl" type="url" defaultValue={profile.photoUrl} placeholder="https://…" />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-3">
@@ -97,49 +93,71 @@ export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
           </Field>
         </div>
 
-        <Field
-          label="Roles you want"
-          hint="Pick from the list so companies hiring for these titles reach you. Hold cmd or ctrl to choose several."
-        >
-          <select
-            name="desiredRoles"
-            multiple
-            size={8}
-            defaultValue={profile.desiredRoles}
-            className="w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm"
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={profile.roleLimit === 1 ? "The job you are looking for" : "Jobs you are looking for"}
+            hint={
+              profile.roleLimit === 1
+                ? "One at a time on the free plan. Boost lets you search for up to five."
+                : `Boost is on, so you can search for up to ${profile.roleLimit} at once.`
+            }
           >
-            {TITLE_GROUPS.map((g) => (
-              <optgroup key={g.group} label={g.group}>
-                {g.titles.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </Field>
+            <Select name="desiredRoles" defaultValue={profile.desiredRoles[0] ?? ""}>
+              <option value="">Not decided yet</option>
+              {TITLE_GROUPS.map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.titles.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
+          </Field>
 
-        <Field label="What kind of work" hint="Tick everything you would consider.">
-          <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-border-strong bg-surface px-4 py-3">
-            {WORK_TYPES.map((w) => (
-              <label key={w} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="workTypes"
-                  value={w}
-                  defaultChecked={profile.workTypes.includes(w)}
-                  className="size-4 accent-[var(--brand)]"
-                />
-                {WORK_TYPE_LABELS[w]}
-              </label>
-            ))}
-          </div>
-        </Field>
+          <Field label="What kind of work" hint="Tick everything you would consider.">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-border-strong bg-surface px-4 py-3">
+              {WORK_TYPES.map((w) => (
+                <label key={w} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="workTypes"
+                    value={w}
+                    defaultChecked={profile.workTypes.includes(w)}
+                    className="size-4 accent-[var(--brand)]"
+                  />
+                  {WORK_TYPE_LABELS[w]}
+                </label>
+              ))}
+            </div>
+          </Field>
+        </div>
 
-        <Field label="Industries" hint="Comma separated. Leave blank for no preference.">
-          <Input name="industries" defaultValue={profile.industries.join(", ")} placeholder="Fintech, SaaS" />
-        </Field>
+        {profile.boosted && profile.roleLimit > 1 ? (
+          <Field
+            label="Extra roles"
+            hint="Boost only. Hold cmd or ctrl to pick more, on top of the one above."
+          >
+            <select
+              name="desiredRoles"
+              multiple
+              size={6}
+              defaultValue={profile.desiredRoles.slice(1)}
+              className="w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm"
+            >
+              {TITLE_GROUPS.map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.titles.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+        ) : null}
 
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save profile"}

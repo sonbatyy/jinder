@@ -99,7 +99,6 @@ export async function deleteMyAccount() {
           availability: "NOT_LOOKING",
           strengthScore: 0,
           desiredRoles: [],
-          industries: [],
         },
       });
     }
