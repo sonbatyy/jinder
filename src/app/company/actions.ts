@@ -67,7 +67,7 @@ export async function inviteMember(_: ActionState, formData: FormData): Promise<
     .object({
       email: z.string().trim().toLowerCase().email("Enter a valid email"),
       name: z.string().trim().max(80).default(""),
-      role: z.enum(["ADMIN", "RECRUITER", "VIEWER"]),
+      role: z.enum(["HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"]),
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -191,8 +191,9 @@ const roleSchema = z.object({
   remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
   location: z.string().trim().max(120).default(""),
   minYears: z.coerce.number().int().min(0).max(40).default(0),
-  salaryMin: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
-  salaryMax: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
+  salaryMin: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
+  salaryMax: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
+  salaryCurrency: z.string().trim().min(3).max(3).default("EUR"),
   verticalId: z.string().optional(),
   languages: z.string().trim().default(""),
   mustHaves: z
@@ -245,6 +246,7 @@ export async function createRole(_: ActionState, formData: FormData): Promise<Ac
       minYears: d.minYears,
       salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
       salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
+      salaryCurrency: d.salaryCurrency,
       verticalId: d.verticalId || null,
       languages: csv(d.languages),
       status: d.status,
@@ -281,6 +283,7 @@ export async function updateRole(roleId: string, _: ActionState, formData: FormD
       minYears: d.minYears,
       salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
       salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
+      salaryCurrency: d.salaryCurrency,
       verticalId: d.verticalId || null,
       languages: csv(d.languages),
       status: d.status,

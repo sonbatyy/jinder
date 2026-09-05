@@ -48,6 +48,7 @@ export default async function EditRolePage({ params }: { params: Promise<{ roleI
           minYears: role.minYears,
           salaryMin: role.salaryMin,
           salaryMax: role.salaryMax,
+          salaryCurrency: role.salaryCurrency,
           verticalId: role.verticalId ?? "",
           languages: role.languages,
           mustHaves: role.requirements.filter((r) => r.mustHave).map((r) => r.skill.name),

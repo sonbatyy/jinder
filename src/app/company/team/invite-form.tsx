@@ -39,10 +39,10 @@ export function InviteForm({ seatsLeft }: { seatsLeft: number }) {
           <Input name="email" type="email" required placeholder="sam@company.com" />
         </Field>
         <Field label="Role">
-          <Select name="role" defaultValue="RECRUITER">
-            <option value="ADMIN">Admin</option>
-            <option value="RECRUITER">Recruiter</option>
-            <option value="VIEWER">Viewer</option>
+          <Select name="role" defaultValue="HIRING_MANAGER">
+            <option value="HIRING_LEAD">Hiring lead</option>
+            <option value="HIRING_MANAGER">Hiring manager</option>
+            <option value="OBSERVER">Observer</option>
           </Select>
         </Field>
         <Button type="submit" disabled={pending || seatsLeft <= 0}>
@@ -50,7 +50,7 @@ export function InviteForm({ seatsLeft }: { seatsLeft: number }) {
         </Button>
 
         <p className="text-xs text-faint sm:col-span-4">
-          Admin: {ROLE_BLURBS.ADMIN} · Recruiter: {ROLE_BLURBS.RECRUITER} · Viewer: {ROLE_BLURBS.VIEWER}
+          Hiring lead: {ROLE_BLURBS.HIRING_LEAD} · Hiring manager: {ROLE_BLURBS.HIRING_MANAGER} · Observer: {ROLE_BLURBS.OBSERVER}
         </p>
       </form>
     </Card>

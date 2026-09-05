@@ -21,7 +21,7 @@ export default async function RolesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Role accounts"
-        description="Each one is its own candidate pool. The browse account has no requirements and sees everyone eligible."
+        description="Each one is its own candidate list. The browse account has no requirements and sees everyone eligible."
         action={
           can(ctx.role, "role.create") ? (
             <ButtonLink href="/company/roles/new" size="sm">

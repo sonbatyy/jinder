@@ -23,6 +23,7 @@ const baseCandidate = (over: Partial<CandidateInput> = {}): CandidateInput => ({
   location: "Paris, France",
   salaryMin: 70000,
   salaryMax: 90000,
+  salaryCurrency: "EUR",
   desiredRoles: ["Backend Engineer"],
   industries: [],
   yearsExperience: 8,
@@ -42,6 +43,7 @@ const baseRole = (over: Partial<RoleInput> = {}): RoleInput => ({
   location: "Paris, France",
   salaryMin: 70000,
   salaryMax: 90000,
+  salaryCurrency: "EUR",
   minYears: 5,
   languages: ["English"],
   industry: "Fintech",
@@ -123,6 +125,17 @@ test("salary just under expectation is a soft miss, far under is a hard one", ()
 
   assert.ok(at(soft) > 0);
   assert.equal(at(hard), 0);
+});
+
+test("two different currencies are not compared, they score neutral", () => {
+  const result = scoreMatch(
+    baseCandidate({ salaryMin: 900000, salaryCurrency: "EGP" }),
+    baseRole({ salaryMax: 72000, salaryCurrency: "EUR" }),
+  );
+  const comp = result.breakdown.find((d) => d.dimension === "compensation")!;
+  // Naively compared, 900000 against 72000 would look like a huge miss.
+  assert.ok(comp.earned > 0, "a currency mismatch must not be scored as a shortfall");
+  assert.match(comp.detail, /not compared/);
 });
 
 test("a browse account has no bar, so everyone is eligible", () => {

@@ -34,7 +34,7 @@ export const PLANS: PlanSpec[] = [
     tagline: "One role, one seat, no card",
     bestFor: "A founder making their first hire",
     detail:
-      "Everything the matching engine does, on a single open role with a single seat. The ranked queue, the explainable score, the full pool toggle and chat on every match are all here. You are not on a trial and nothing expires: when you need a second role or a second person, you move up.",
+      "Everything the matching engine does, on a single open role with a single seat. The ranked queue, the explainable score, everyone toggle and chat on every match are all here. You are not on a trial and nothing expires: when you need a second role or a second person, you move up.",
     features: [
       "1 active role account",
       "1 seat",
@@ -73,11 +73,11 @@ export const PLANS: PlanSpec[] = [
     tagline: "Six roles, eight seats",
     bestFor: "A hiring team running a real pipeline",
     detail:
-      "Six roles and eight seats, which is where most teams settle once hiring is continuous rather than occasional. Adds browse across the full pool without a role, interview scheduling, funnel analytics per role and a branding page candidates see on your cards.",
+      "Six roles and eight seats, which is where most teams settle once hiring is continuous rather than occasional. Adds browse across everyone without a role, interview scheduling, funnel analytics per role and a branding page candidates see on your cards.",
     features: [
       "6 active role accounts",
       "8 seats, then €35 each",
-      "Browse across the full pool",
+      "Browse across everyone",
       "Interview scheduling",
       "Funnel analytics per role",
       "Company branding page",

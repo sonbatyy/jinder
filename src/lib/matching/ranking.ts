@@ -56,5 +56,5 @@ export function rank<T extends Sortable>(items: T[], mode: SortMode = "recommend
 
 /** Copy shown next to any assisted by AI ordering (spec §6 transparency). */
 export const RANKING_DISCLOSURE = flags.ranking
-  ? "This queue is ordered by a match score computed with AI. The score is advisory: you can reorder it at any time, see the full pool, and no candidate is ever rejected automatically."
+  ? "This queue is ordered by a match score computed with AI. The score is advisory: you can reorder it at any time, see everyone, and no candidate is ever rejected automatically."
   : "Automated ranking is switched off for this deployment. Candidates appear in a neutral order and match scores are shown as context only.";

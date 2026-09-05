@@ -31,6 +31,7 @@ export default async function NewRolePage() {
           minYears: 0,
           salaryMin: null,
           salaryMax: null,
+          salaryCurrency: "EUR",
           verticalId: "",
           languages: [],
           mustHaves: [],

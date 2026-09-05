@@ -53,12 +53,12 @@ export default async function LandingPage() {
               {
                 href: "/for-companies",
                 title: "A role account per position",
-                body: "Not one company inbox for everything. Each open role gets its own queue, its own requirements, and its own pool, so a ServiceNow developer never lands in the PM pile.",
+                body: "Not one company inbox for everything. Each open role gets its own queue, its own requirements, and its own shortlist, so a ServiceNow developer never lands in the PM pile.",
               },
               {
                 href: "/for-companies",
                 title: "Ranked, and it shows its work",
-                body: "Every candidate carries a match score with the matched skills and the gaps spelled out. Sort it your way, ignore it, or see the full pool. Nobody is ever rejected automatically.",
+                body: "Every candidate carries a match score with the matched skills and the gaps spelled out. Sort it your way, ignore it, or see everyone. Nobody is ever rejected automatically.",
               },
               {
                 href: "/for-candidates",

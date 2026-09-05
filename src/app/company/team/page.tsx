@@ -9,7 +9,7 @@ import type { CompanyRole } from "@prisma/client";
 
 export const metadata: Metadata = { title: "Team & permissions" };
 
-const ROLES: CompanyRole[] = ["OWNER", "ADMIN", "RECRUITER", "VIEWER"];
+const ROLES: CompanyRole[] = ["OWNER", "HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"];
 
 export default async function TeamPage() {
   const ctx = await requireMembership();

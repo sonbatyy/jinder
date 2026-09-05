@@ -60,7 +60,7 @@ export function QueueControls({
           className="size-4 accent-[var(--brand)]"
         />
         <span>
-          Show full pool
+          Show everyone
           {hiddenCount > 0 && !fullPool ? (
             <span className="ml-1 text-faint">({hiddenCount} below the bar)</span>
           ) : null}

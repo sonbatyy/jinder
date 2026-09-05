@@ -145,7 +145,9 @@ export async function signUpCompany(_: FormState, formData: FormData): Promise<F
       name: companyName,
       slug,
       verifiedDomain: email.split("@")[1],
-      subscription: { create: { plan: "STARTER", seats: 3 } },
+      plan: "FREE",
+      seatsPurchased: 1,
+      subscription: { create: { plan: "FREE", seats: 1 } },
       members: {
         create: { userId: user.id, role: "OWNER", title: fullName, joinedAt: new Date() },
       },

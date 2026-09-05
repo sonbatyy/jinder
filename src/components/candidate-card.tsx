@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatSalary } from "@/lib/currencies";
 import { Avatar, Badge, Card, ScoreRing } from "@/components/ui";
 import { MatchExplanation } from "@/components/match-explanation";
 import type { MatchScore } from "@/lib/matching/types";
@@ -27,12 +28,7 @@ export function CandidateCard({
   /** Hidden on browse, where there is no role to score against. */
   showScore?: boolean;
 }) {
-  const salary =
-    candidate.salaryMin || candidate.salaryMax
-      ? `${candidate.salaryCurrency === "EUR" ? "€" : ""}${(candidate.salaryMin ?? 0).toLocaleString()}${
-          candidate.salaryMax ? ` to ${candidate.salaryMax.toLocaleString()}` : "+"
-        }`
-      : "Salary not stated";
+  const salary = formatSalary(candidate.salaryMin, candidate.salaryMax, candidate.salaryCurrency);
 
   const heading = (
     <div className="flex items-start gap-4">

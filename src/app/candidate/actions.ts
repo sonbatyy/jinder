@@ -96,8 +96,9 @@ const profileSchema = z.object({
   availability: z.enum(["ACTIVELY_LOOKING", "OPEN", "NOT_LOOKING"]),
   remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
   seniority: z.enum(["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL"]).or(z.literal("")),
-  salaryMin: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
-  salaryMax: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
+  salaryMin: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
+  salaryMax: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
+  salaryCurrency: z.string().trim().min(3).max(3).default("EUR"),
 });
 
 export async function saveProfile(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -130,6 +131,7 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
       seniority: d.seniority ? (d.seniority as Seniority) : null,
       salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
       salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
+      salaryCurrency: d.salaryCurrency,
       desiredRoles,
       workTypes: (formData.getAll("workTypes").map(String).filter(Boolean) as WorkType[]) ?? [],
     },

@@ -83,7 +83,7 @@ export default function PricingPage() {
           <p className="max-w-2xl leading-relaxed text-muted">
             Common profiles cost nothing beyond your subscription. Scarce ones, the rare stack or the
             certification almost nobody holds, cost 2 to 3 credits to surface and contact. You always
-            see the cost before you spend it, and the full pool stays visible either way. More in the{" "}
+            see the cost before you spend it, and everyone stays visible either way. More in the{" "}
             <InlineLink href="/help">help centre</InlineLink>.
           </p>
         </Section>

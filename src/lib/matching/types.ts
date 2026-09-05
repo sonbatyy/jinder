@@ -8,6 +8,7 @@ export type CandidateInput = {
   location: string;
   salaryMin: number | null;
   salaryMax: number | null;
+  salaryCurrency: string;
   desiredRoles: string[];
   industries: string[];
   yearsExperience: number;
@@ -26,6 +27,7 @@ export type RoleInput = {
   location: string;
   salaryMin: number | null;
   salaryMax: number | null;
+  salaryCurrency: string;
   minYears: number;
   languages: string[];
   industry: string;
@@ -63,7 +65,7 @@ export type MatchScore = {
   score: number;
   /**
    * Whether the candidate clears the role's bar. Never used to reject anyone.
-   * it only decides the default queue vs the "full pool" view (spec §4).
+   * it only decides the default queue vs the "everyone" view (spec §4).
    */
   eligible: boolean;
   /** must have requirements the candidate does not meet */

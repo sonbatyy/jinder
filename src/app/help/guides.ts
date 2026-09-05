@@ -126,15 +126,15 @@ export const GUIDES: Guide[] = [
       },
       {
         title: "Re-sort when the default is wrong",
-        body: "Score, newest, or profile strength. Your choice always beats the recommended order, and the order never affects who is in the pool.",
+        body: "Score, newest, or profile strength. Your choice always beats the recommended order, and the order never affects who you can see.",
       },
       {
-        title: "Check the full pool",
+        title: "Check everyone",
         body: "The toggle shows everyone the default queue filtered out, with the count. Worth doing on a role that is not producing enough people, because it usually means a must have is too strict.",
       },
       {
         title: "Pass with a reason",
-        body: "Optional, and it helps the candidate. Passing is never final: they stay in the full pool if you change your mind.",
+        body: "Optional, and it helps the candidate. Passing is never final: they stay in everyone if you change your mind.",
       },
     ],
   },

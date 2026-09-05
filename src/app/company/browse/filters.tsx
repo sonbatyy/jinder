@@ -11,9 +11,9 @@ import { LocationInput } from "@/components/location-input";
 /**
  * One control bar for both modes.
  *
- * The role picker is first, because choosing a role is what turns the pool
+ * The role picker is first, because choosing a role is what turns the list
  * into a ranked queue. When a role is chosen the ordering controls appear and
- * the pool filters step aside, since the role's own requirements are doing
+ * the search filters step aside, since the role's own requirements are doing
  * the filtering at that point.
  */
 export function BrowseFilters({
@@ -57,7 +57,7 @@ export function BrowseFilters({
 
   return (
     <Card className="overflow-hidden">
-      {/* the switch between the whole pool and one role's queue */}
+      {/* the switch between everyone and one role's ranked queue */}
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface-2 px-5 py-4">
         <label className="text-sm font-medium" htmlFor="role-select">
           Looking for
@@ -68,7 +68,7 @@ export function BrowseFilters({
           onChange={(e) => go({ role: e.target.value || null, sort: null, pool: null })}
           className="h-10 min-w-56 rounded-xl border border-border-strong bg-surface px-3 text-sm"
         >
-          <option value="">Everyone in the pool</option>
+          <option value="">Everyone</option>
           {roles.map((r) => (
             <option key={r.id} value={r.id}>
               {r.title}
@@ -82,7 +82,7 @@ export function BrowseFilters({
           </span>
         ) : (
           <span className="text-sm text-muted">
-            Pick a role to rank the pool against it and start matching.
+            Pick a role to rank everyone against it and start matching.
           </span>
         )}
       </div>
@@ -114,7 +114,7 @@ export function BrowseFilters({
               onChange={(e) => go({ pool: e.currentTarget.checked ? "all" : null })}
               className="size-4 accent-[var(--brand)]"
             />
-            Show full pool
+            Show everyone
             {hiddenCount > 0 && !fullPool ? (
               <span className="text-faint">({hiddenCount} below the bar)</span>
             ) : null}

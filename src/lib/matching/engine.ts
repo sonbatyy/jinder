@@ -203,6 +203,20 @@ function scoreCompensation(candidate: CandidateInput, role: RoleInput): Dimensio
   const rMax = role.salaryMax;
   const rMin = role.salaryMin;
 
+  // Two currencies with no rate cannot be compared honestly, so this scores
+  // neutral rather than inventing a conversion.
+  if (candidate.salaryCurrency !== role.salaryCurrency) {
+    return {
+      dimension: "compensation",
+      label: "Compensation",
+      earned: max * 0.6,
+      max,
+      detail: `Quoted in ${candidate.salaryCurrency} against a band in ${role.salaryCurrency}, so this is not compared.`,
+      matched: [],
+      gaps: [],
+    };
+  }
+
   if (cMin == null || (rMax == null && rMin == null)) {
     return {
       dimension: "compensation",

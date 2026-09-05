@@ -8,6 +8,7 @@ import { scoreMatch } from "@/lib/matching/engine";
 import { Chat } from "@/components/chat";
 import { MatchExplanation } from "@/components/match-explanation";
 import { Badge, Card, CardHeader } from "@/components/ui";
+import { formatSalary } from "@/lib/currencies";
 
 export const metadata: Metadata = { title: "Conversation" };
 
@@ -81,8 +82,7 @@ export default async function CandidateMatchPage({
             </div>
             {role.salaryMin || role.salaryMax ? (
               <p className="font-medium">
-                €{(role.salaryMin ?? 0).toLocaleString()}
-                {role.salaryMax ? ` to ${role.salaryMax.toLocaleString()}` : "+"}
+                {formatSalary(role.salaryMin, role.salaryMax, role.salaryCurrency)}
               </p>
             ) : null}
             {role.description ? <p className="leading-relaxed text-muted">{role.description}</p> : null}

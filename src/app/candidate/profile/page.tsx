@@ -95,6 +95,7 @@ export default async function ProfilePage() {
             seniority: profile.seniority ?? "",
             salaryMin: profile.salaryMin,
             salaryMax: profile.salaryMax,
+            salaryCurrency: profile.salaryCurrency,
             desiredRoles: profile.desiredRoles,
             roleLimit,
             boosted,

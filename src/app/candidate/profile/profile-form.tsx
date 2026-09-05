@@ -5,6 +5,7 @@ import { saveProfile, type ActionState } from "../actions";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import { TITLE_GROUPS, WORK_TYPES, WORK_TYPE_LABELS } from "@/lib/job-titles";
 import { LocationInput } from "@/components/location-input";
+import { CURRENCIES } from "@/lib/currencies";
 
 const initial: ActionState = {};
 
@@ -18,6 +19,7 @@ export type ProfileFormValues = {
   seniority: string;
   salaryMin: number | null;
   salaryMax: number | null;
+  salaryCurrency: string;
   desiredRoles: string[];
   roleLimit: number;
   boosted: boolean;
@@ -85,7 +87,16 @@ export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-[10rem_1fr_1fr]">
+          <Field label="Currency">
+            <Select name="salaryCurrency" defaultValue={profile.salaryCurrency}>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} {c.symbol}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="Salary from" hint="Annual gross. Never shown to recruiters as an exact figure.">
             <Input name="salaryMin" type="number" min={0} step={1000} defaultValue={profile.salaryMin ?? ""} />
           </Field>

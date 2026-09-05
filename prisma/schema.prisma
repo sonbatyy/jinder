@@ -24,12 +24,18 @@ enum UserStatus {
   DELETED
 }
 
-/// RBAC tiers for company members. Enforced server-side only (spec §9).
+/// Who does what inside a company. Named after the job rather than the
+/// permission level, because "admin" and "recruiter" describe a system and
+/// these describe people. Enforced server side only.
 enum CompanyRole {
+  /// Runs the account: billing, seats, and who is on the team.
   OWNER
-  ADMIN
-  RECRUITER
-  VIEWER
+  /// Oversees the hiring managers and sees everything they are working on.
+  HIRING_LEAD
+  /// Does the hiring: works roles, swipes, chats, moves candidates along.
+  HIRING_MANAGER
+  /// Can look, cannot act. For a stakeholder who wants visibility.
+  OBSERVER
 }
 
 enum Availability {
@@ -369,7 +375,7 @@ model CompanyMember {
   company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   userId     String
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role       CompanyRole @default(RECRUITER)
+  role       CompanyRole @default(HIRING_MANAGER)
   title      String      @default("")
   active     Boolean     @default(true)
   invitedAt  DateTime    @default(now())
@@ -549,7 +555,7 @@ model CandidateNote {
   authorId String
   author   CompanyMember @relation(fields: [authorId], references: [id], onDelete: Cascade)
   body     String
-  /// VIEWER-level members cannot read internal notes
+  /// Observers cannot read internal notes
   internal Boolean       @default(true)
   createdAt DateTime     @default(now())
 

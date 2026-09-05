@@ -480,6 +480,7 @@ async function main() {
         remotePref: c.remotePref,
         salaryMin: c.salaryMin,
         salaryMax: c.salaryMax,
+        salaryCurrency: c.email === "amina@example.com" ? "EUR" : c.email === "priya@example.com" ? "GBP" : "EUR",
         desiredRoles: c.desiredRoles,
         confidential: c.confidential ?? false,
         boostActive: c.boost ?? false,
@@ -590,8 +591,8 @@ async function main() {
       members: {
         create: [
           { userId: owner.id, role: "OWNER", title: "Jordan Reyes", joinedAt: new Date() },
-          { userId: recruiter.id, role: "RECRUITER", title: "Sam Okafor", joinedAt: new Date() },
-          { userId: viewer.id, role: "VIEWER", title: "Robin Vance", joinedAt: new Date() },
+          { userId: recruiter.id, role: "HIRING_MANAGER", title: "Sam Okafor", joinedAt: new Date() },
+          { userId: viewer.id, role: "OBSERVER", title: "Robin Vance", joinedAt: new Date() },
         ],
       },
     },
@@ -700,6 +701,7 @@ async function main() {
         minYears: spec.minYears,
         salaryMin: spec.salaryMin,
         salaryMax: spec.salaryMax,
+        salaryCurrency: "EUR",
         languages: spec.languages,
         verticalId: spec.verticalId,
         requirements: {
@@ -825,7 +827,7 @@ Seed complete.
 
     Candidates   tomas, wei (confidential), sofia, kofi, lea, marcus, priya
                  (all @example.com)
-    Company      recruiter@northwind.com (Recruiter), viewer@northwind.com (Viewer)
+    Company      recruiter@northwind.com (Hiring manager), viewer@northwind.com (Observer)
     Platform     admin@jinder.app
 `);
 }

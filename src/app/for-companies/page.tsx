@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     "A separate account per open role, a ranked and explainable candidate queue, team permissions and pricing by the seat.",
 };
 
-const ROLES: CompanyRole[] = ["OWNER", "ADMIN", "RECRUITER", "VIEWER"];
+const ROLES: CompanyRole[] = ["OWNER", "HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"];
 
 const DIMENSIONS = [
   { label: "Skills", weight: WEIGHTS.skills, body: "Overlap with what you listed. Must haves count double." },
@@ -85,7 +85,7 @@ export default function ForCompaniesPage() {
           body="Requirements, queue, pipeline and analytics all live per role. Close one without touching the others, and run twenty in parallel without any of them contaminating each other."
           bullets={[
             "A ServiceNow developer never lands in the product manager pile",
-            "A browse account with no requirements sees the whole eligible pool",
+            "A browse account with no requirements sees every candidate who can be matched",
             "Verticals segment interns, contract and full time",
           ]}
           visual={<QueueIllustration />}
@@ -98,7 +98,7 @@ export default function ForCompaniesPage() {
           body="Every candidate carries a score split across six named dimensions, with the matched skills and the exact gaps listed. Anyone who already liked your role is flagged, so you know who is warm before you spend a minute."
           bullets={[
             "Reorder by score, recency or profile strength whenever you like",
-            "One toggle reveals the full pool, with the count of who was filtered",
+            "One toggle reveals everyone, with the count of who was filtered",
             "Passing is never final and never automatic: a human always decides",
           ]}
           reverse
@@ -140,12 +140,12 @@ export default function ForCompaniesPage() {
                 body: "Every candidate carries a score split across six named dimensions, with matched skills and exact gaps listed.",
               },
               {
-                title: "The full pool, one click away",
+                title: "The everyone, one click away",
                 body: "The default queue shows who cleared the bar. One toggle reveals everyone else, with the count shown.",
               },
               {
                 title: "Browse mode",
-                body: "A requirement free account over the whole eligible pool, filtered by skills, location, seniority or availability.",
+                body: "A requirement free account over every candidate who can be matched, filtered by skills, location, seniority or availability.",
               },
               {
                 title: "Pipeline and notes",

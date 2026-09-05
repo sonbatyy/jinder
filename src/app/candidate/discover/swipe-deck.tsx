@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { formatSalary } from "@/lib/currencies";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
 import { swipeRole, undoMySwipe } from "../actions";
 import { MatchExplanation } from "@/components/match-explanation";
@@ -209,12 +210,7 @@ function SwipeCard({
   const likeOpacity = useTransform(x, [30, 130], [0, 1]);
   const passOpacity = useTransform(x, [-130, -30], [1, 0]);
 
-  const salary =
-    card.salaryMin || card.salaryMax
-      ? `${card.salaryCurrency === "EUR" ? "€" : ""}${(card.salaryMin ?? 0).toLocaleString()}${
-          card.salaryMax ? ` to ${card.salaryMax.toLocaleString()}` : "+"
-        }`
-      : "Not disclosed";
+  const salary = formatSalary(card.salaryMin, card.salaryMax, card.salaryCurrency);
 
   return (
     <motion.div

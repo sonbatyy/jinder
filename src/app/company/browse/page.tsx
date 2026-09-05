@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Find candidates" };
 /**
  * One place to look at people.
  *
- * With no role selected this is the whole eligible pool, filtered however you
+ * With no role selected this is every candidate who can be matched, filtered however you
  * like. Pick a role from the same control and it becomes that role's ranked
  * queue, with scores and the swipe actions, without going anywhere else.
  * Browsing and working a queue were two pages doing one job.
@@ -72,7 +72,7 @@ export default async function BrowsePage({
       <div className="space-y-5">
         <PageHeader
           title="Find candidates"
-          description={`Ranked for ${role.title}. Strongest fit first, and you can reorder or open the full pool at any time.`}
+          description={`Ranked for ${role.title}. Strongest fit first, and you can reorder or open everyone at any time.`}
         />
 
         <BrowseFilters
@@ -96,7 +96,7 @@ export default async function BrowsePage({
             title="Nobody in this view"
             description={
               hiddenCount > 0
-                ? `${hiddenCount} candidates sit below this role's bar. Turn on the full pool to see and judge them yourself.`
+                ? `${hiddenCount} candidates sit below this role's bar. Turn on everyone to see and judge them yourself.`
                 : "No candidates match this role yet. Loosen a must have, or check back as new profiles arrive."
             }
           />
@@ -155,7 +155,7 @@ export default async function BrowsePage({
     <div className="space-y-5">
       <PageHeader
         title="Find candidates"
-        description="The whole eligible pool. Filter it, or pick a role to see it ranked and start swiping."
+        description="Every candidate who can be matched. Filter it, or pick a role to see it ranked and start swiping."
       />
 
       <BrowseFilters initial={sp} roles={roles} selectedRole={null} />

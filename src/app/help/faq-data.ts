@@ -49,7 +49,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "company",
         q: "What is the browse account?",
-        a: "Every company gets one automatically at signup. It has no requirements, so it sees the entire eligible pool, and you filter it by keyword, skills, location, seniority, work style and availability. Use it to look around before you write a role.",
+        a: "Every company gets one automatically at signup. It has no requirements, so it sees the entire candidates who can be matched, and you filter it by keyword, skills, location, seniority, work style and availability. Use it to look around before you write a role.",
       },
     ],
   },
@@ -68,12 +68,12 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "both",
         q: "Does a low score mean I am rejected?",
-        a: "No. Scores order a queue, they never close a door. A recruiter can reorder the queue by score, recency or profile completeness at any time, and one toggle shows them the full pool including everyone the default order filtered out. A human always makes the decision.",
+        a: "No. Scores order a queue, they never close a door. A recruiter can reorder the queue by score, recency or profile completeness at any time, and one toggle shows them everyone including everyone the default order filtered out. A human always makes the decision.",
       },
       {
         audience: "company",
         q: "What happens if a candidate is missing a must have skill?",
-        a: "They are flagged with the missing skill named, and they sit outside the default queue rather than inside it. They are not deleted and not hidden: switch on the full pool and they are right there with their score and their gaps spelled out, for you to judge.",
+        a: "They are flagged with the missing skill named, and they sit outside the default queue rather than inside it. They are not deleted and not hidden: switch on everyone and they are right there with their score and their gaps spelled out, for you to judge.",
       },
       {
         audience: "both",
@@ -209,7 +209,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "company",
         q: "What are credits for?",
-        a: "Surfacing and contacting genuinely scarce profiles, the rare stack or the certification almost nobody holds. Common profiles cost nothing beyond your subscription, you always see the cost before you spend it, and the full pool stays visible to you either way.",
+        a: "Surfacing and contacting genuinely scarce profiles, the rare stack or the certification almost nobody holds. Common profiles cost nothing beyond your subscription, you always see the cost before you spend it, and everyone stays visible to you either way.",
       },
       {
         audience: "company",
@@ -223,7 +223,7 @@ export const FAQ: FaqCategory[] = [
     icon: "verified",
     tone: "trust",
     title: "Trust and safety",
-    blurb: "Verification, reporting, and keeping the pool honest.",
+    blurb: "Verification, reporting, and keeping things honest.",
     entries: [
       {
         audience: "candidate",

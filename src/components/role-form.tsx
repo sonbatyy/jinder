@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
 import { TITLE_GROUPS, WORK_TYPES, WORK_TYPE_LABELS } from "@/lib/job-titles";
 import { LocationInput } from "@/components/location-input";
+import { CURRENCIES } from "@/lib/currencies";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import type { ActionState } from "@/app/company/actions";
 
@@ -17,6 +18,7 @@ export type RoleFormValues = {
   minYears: number;
   salaryMin: number | null;
   salaryMax: number | null;
+  salaryCurrency: string;
   verticalId: string;
   languages: string[];
   mustHaves: string[];
@@ -132,7 +134,16 @@ export function RoleForm({
           </Field>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-[10rem_1fr_1fr]">
+          <Field label="Currency">
+            <Select name="salaryCurrency" defaultValue={values.salaryCurrency}>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} {c.symbol}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="Salary from">
             <Input name="salaryMin" type="number" min={0} step={1000} defaultValue={values.salaryMin ?? ""} />
           </Field>
