@@ -1,0 +1,249 @@
+import type { Metadata } from "next";
+import { requireCandidate } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { candidateInclude, yearsOfExperience } from "@/lib/queries";
+import { computeStrength, MIN_STRENGTH_TO_MATCH, strengthBand } from "@/lib/profile-strength";
+import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
+import { Badge, Card, CardHeader, Meter, PageHeader } from "@/components/ui";
+import { ProfileForm } from "./profile-form";
+import {
+  addEducation,
+  addExperience,
+  addLanguage,
+  addLink,
+  addSkill,
+  removeEducation,
+  removeExperience,
+  removeLanguage,
+  removeLink,
+  removeSkill,
+} from "../actions";
+import { RepeaterSection } from "./repeaters";
+
+export const metadata: Metadata = { title: "Your profile" };
+
+export default async function ProfilePage() {
+  const { profileId } = await requireCandidate();
+  const profile = await db.candidateProfile.findUniqueOrThrow({
+    where: { id: profileId },
+    include: candidateInclude,
+  });
+
+  const strength = computeStrength({
+    headline: profile.headline,
+    bio: profile.bio,
+    photoUrl: profile.photoUrl,
+    location: profile.location,
+    seniority: profile.seniority,
+    salaryMin: profile.salaryMin,
+    desiredRoles: profile.desiredRoles,
+    skillCount: profile.skills.length,
+    experienceCount: profile.experiences.length,
+    educationCount: profile.educations.length,
+    certificationCount: profile.certifications.length,
+    languageCount: profile.languages.length,
+    linkCount: profile.links.length,
+  });
+  const band = strengthBand(strength.score);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
+      <div className="min-w-0 space-y-6">
+        <PageHeader
+          title="Your profile"
+          description="This is what a recruiter sees when your card comes up in their queue."
+        />
+
+        <ProfileForm
+          profile={{
+            fullName: profile.fullName,
+            headline: profile.headline,
+            bio: profile.bio,
+            location: profile.location,
+            photoUrl: profile.photoUrl ?? "",
+            availability: profile.availability,
+            remotePref: profile.remotePref,
+            seniority: profile.seniority ?? "",
+            salaryMin: profile.salaryMin,
+            salaryMax: profile.salaryMax,
+            desiredRoles: profile.desiredRoles,
+            workTypes: profile.workTypes,
+            industries: profile.industries,
+          }}
+        />
+
+        <Card>
+          <CardHeader
+            title="Skills"
+            description="The strongest signal on your profile. Roles are matched on these."
+          />
+          <div className="space-y-4 p-5">
+            <div className="flex flex-wrap gap-1.5">
+              {profile.skills.length === 0 ? (
+                <p className="text-sm text-faint">No skills yet. Add at least three.</p>
+              ) : (
+                profile.skills.map((s) => (
+                  <form key={s.id} action={removeSkill} className="contents">
+                    <input type="hidden" name="skillId" value={s.skillId} />
+                    <button
+                      type="submit"
+                      className="group inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                      title="Remove"
+                    >
+                      {s.skill.name}
+                      <span className="text-[10px] opacity-60 group-hover:opacity-100">✕</span>
+                    </button>
+                  </form>
+                ))
+              )}
+            </div>
+
+            <form action={addSkill} className="flex flex-wrap gap-2">
+              <input
+                name="skill"
+                list="skill-vocabulary"
+                required
+                placeholder="Add a skill"
+                className="h-9 min-w-48 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
+              />
+              <datalist id="skill-vocabulary">
+                {SKILL_VOCABULARY.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+              <select name="level" className="h-9 rounded-xl border border-border bg-surface px-2 text-sm">
+                {["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"].map((l) => (
+                  <option key={l} value={l}>
+                    {l.charAt(0) + l.slice(1).toLowerCase()}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="h-9 rounded-xl bg-brand px-4 text-sm font-medium text-[var(--brand-text)]">
+                Add
+              </button>
+            </form>
+          </div>
+        </Card>
+
+        <RepeaterSection
+          title="Work experience"
+          description={`${yearsOfExperience(profile.experiences)} years counted so far.`}
+          addAction={addExperience}
+          removeAction={removeExperience}
+          items={profile.experiences.map((e) => ({
+            id: e.id,
+            primary: e.title,
+            secondary: `${e.company}${e.location ? ` · ${e.location}` : ""}`,
+            meta: `${e.startDate.getFullYear()} to ${e.current ? "present" : (e.endDate?.getFullYear() ?? "now")}`,
+            body: e.description,
+          }))}
+          fields={[
+            { name: "title", label: "Job title", required: true, placeholder: "Senior Product Manager" },
+            { name: "company", label: "Company", required: true, placeholder: "Northwind" },
+            { name: "location", label: "Location", placeholder: "Paris, France" },
+            { name: "startDate", label: "Start date", type: "date", required: true },
+            { name: "endDate", label: "End date", type: "date" },
+            { name: "current", label: "I still work here", type: "checkbox" },
+            { name: "description", label: "What you did", type: "textarea", placeholder: "Owned the payments roadmap…" },
+          ]}
+        />
+
+        <RepeaterSection
+          title="Education"
+          addAction={addEducation}
+          removeAction={removeEducation}
+          items={profile.educations.map((e) => ({
+            id: e.id,
+            primary: e.degree || "Studies",
+            secondary: e.school,
+            meta: e.endYear ? String(e.endYear) : "",
+            body: e.field,
+          }))}
+          fields={[
+            { name: "school", label: "School", required: true, placeholder: "EPITA" },
+            { name: "degree", label: "Degree", placeholder: "MSc Computer Science" },
+            { name: "field", label: "Field", placeholder: "Distributed systems" },
+            { name: "endYear", label: "Graduation year", type: "number", placeholder: "2019" },
+          ]}
+        />
+
+        <RepeaterSection
+          title="Languages"
+          addAction={addLanguage}
+          removeAction={removeLanguage}
+          items={profile.languages.map((l) => ({
+            id: l.id,
+            primary: l.name,
+            secondary: l.level,
+            meta: "",
+            body: "",
+          }))}
+          fields={[
+            { name: "name", label: "Language", required: true, placeholder: "French" },
+            {
+              name: "level",
+              label: "Level",
+              type: "select",
+              options: ["A1", "A2", "B1", "B2", "C1", "C2", "NATIVE"],
+            },
+          ]}
+        />
+
+        <RepeaterSection
+          title="Portfolio & links"
+          addAction={addLink}
+          removeAction={removeLink}
+          items={profile.links.map((l) => ({
+            id: l.id,
+            primary: l.label,
+            secondary: l.url,
+            meta: "",
+            body: "",
+          }))}
+          fields={[
+            { name: "label", label: "Label", required: true, placeholder: "GitHub" },
+            { name: "url", label: "URL", type: "url", required: true, placeholder: "https://github.com/you" },
+          ]}
+        />
+      </div>
+
+      <aside className="lg:sticky lg:top-24">
+        <Card className="p-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-semibold">Profile strength</h2>
+            <Badge tone={band.tone === "high" ? "ok" : band.tone === "mid" ? "accent" : "warn"}>
+              {band.label}
+            </Badge>
+          </div>
+          <p className="mt-3 text-3xl font-semibold tabular-nums">{strength.score}%</p>
+          <div className="mt-2">
+            <Meter value={strength.score} tone={band.tone === "high" ? "ok" : band.tone === "mid" ? "brand" : "warn"} />
+          </div>
+          <p className="mt-3 text-sm text-muted">
+            {strength.matchable
+              ? "You are above the matching threshold, so recruiters can see you."
+              : `Reach ${MIN_STRENGTH_TO_MATCH}% to appear in recruiter queues and express interest in roles.`}
+          </p>
+
+          {strength.missing.length ? (
+            <>
+              <p className="mt-5 text-xs font-medium uppercase tracking-wide text-faint">
+                Biggest wins left
+              </p>
+              <ul className="mt-2 space-y-2">
+                {strength.missing.slice(0, 6).map((m) => (
+                  <li key={m.key} className="flex items-start justify-between gap-3 text-sm">
+                    <span className="text-muted">{m.label}</span>
+                    <span className="shrink-0 font-mono text-xs text-[var(--ok)]">+{m.points}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-5 text-sm text-[var(--ok)]">Everything filled in. Nicely done.</p>
+          )}
+        </Card>
+      </aside>
+    </div>
+  );
+}

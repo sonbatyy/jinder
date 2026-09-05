@@ -1,0 +1,694 @@
+// jinder — swipe-based job matching
+// Data model per spec §7. Relational, PostgreSQL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- enums
+
+enum UserType {
+  CANDIDATE
+  COMPANY
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+/// RBAC tiers for company members. Enforced server-side only (spec §9).
+enum CompanyRole {
+  OWNER
+  ADMIN
+  RECRUITER
+  VIEWER
+}
+
+enum Availability {
+  ACTIVELY_LOOKING
+  OPEN
+  NOT_LOOKING
+}
+
+/// How somebody wants to work. A candidate states several, a role states one.
+enum WorkType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  FREELANCE
+  INTERNSHIP
+}
+
+enum RemotePref {
+  ONSITE
+  HYBRID
+  REMOTE
+  ANY
+}
+
+enum Seniority {
+  INTERN
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+  PRINCIPAL
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum RoleStatus {
+  DRAFT
+  OPEN
+  PAUSED
+  CLOSED
+}
+
+/// An "open/browse account" is a Role with kind=BROWSE and no requirements (spec §2).
+enum RoleKind {
+  ROLE
+  BROWSE
+}
+
+enum SwipeActor {
+  CANDIDATE
+  ROLE
+}
+
+enum SwipeDirection {
+  RIGHT
+  LEFT
+}
+
+enum PipelineStage {
+  NEW
+  REVIEWING
+  CHATTING
+  INTERVIEW
+  OFFER
+  CLOSED
+}
+
+enum MeetingType {
+  VIDEO
+  IN_PERSON
+}
+
+enum MeetingStatus {
+  PROPOSED
+  CONFIRMED
+  DECLINED
+  COMPLETED
+  CANCELLED
+}
+
+enum MessageType {
+  TEXT
+  SYSTEM
+  MEETING_PROPOSAL
+}
+
+enum NotificationType {
+  NEW_MATCH
+  NEW_MESSAGE
+  VIEWED_BY_EMPLOYER
+  INTERVIEW_SCHEDULED
+  REFERRAL_REWARD
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+}
+
+enum ContactTopic {
+  CANDIDATE_SUPPORT
+  COMPANY_SALES
+  BILLING
+  PRIVACY
+  BUG
+  OTHER
+}
+
+enum ConsentKind {
+  TERMS
+  DATA_PROCESSING
+  AI_RANKING_DISCLOSURE
+  MARKETING
+}
+
+enum BillingPlan {
+  FREE
+  STARTER
+  GROWTH
+  SCALE
+}
+
+// ---------------------------------------------------------------- identity
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  type         UserType
+  status       UserStatus @default(ACTIVE)
+  locale       String     @default("en")
+  emailVerified Boolean   @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  candidateProfile CandidateProfile?
+  memberships      CompanyMember[]
+  notifications    Notification[]
+  consents         ConsentRecord[]
+  auditLogs        AuditLog[]
+  messages         Message[]
+  referralsMade    Referral[]        @relation("referrer")
+  referralReceived Referral?         @relation("referee")
+
+  @@index([type, status])
+}
+
+// ---------------------------------------------------------------- candidate
+
+model CandidateProfile {
+  id           String       @id @default(cuid())
+  userId       String       @unique
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  fullName     String
+  headline     String       @default("")
+  bio          String       @default("")
+  photoUrl     String?
+  location     String       @default("")
+  countryCode  String?
+  availability Availability @default(OPEN)
+
+  // preferences
+  remotePref     RemotePref  @default(ANY)
+  salaryMin      Int?
+  salaryMax      Int?
+  salaryCurrency String      @default("EUR")
+  seniority      Seniority?
+  /// Titles the candidate wants, chosen from lib/job-titles.ts so they line
+  /// up with the titles a role is given.
+  desiredRoles   String[]    @default([])
+  /// Freelance, contract, full time and so on. Recruiters filter on this.
+  workTypes      WorkType[]  @default([FULL_TIME])
+  industries     String[]    @default([])
+  verticalIds    String[]    @default([])
+
+  /// Confidential mode hides name, photo and current employer until a match (spec §3).
+  confidential  Boolean  @default(false)
+  /// Paid plan that floats this candidate's likes to the top of a recruiter queue.
+  boostActive   Boolean  @default(false)
+  boostUntil    DateTime?
+  /// 0-100, computed by lib/profile-strength.ts
+  strengthScore Int      @default(0)
+
+  referralCode  String   @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  experiences    Experience[]
+  educations     Education[]
+  skills         CandidateSkill[]
+  certifications Certification[]
+  languages      CandidateLanguage[]
+  links          ProfileLink[]
+  swipes         Swipe[]
+  matches        Match[]
+  pipelineCards  PipelineCard[]
+  profileViews   ProfileView[]
+
+  @@index([availability])
+  @@index([strengthScore])
+}
+
+model Experience {
+  id          String           @id @default(cuid())
+  profileId   String
+  profile     CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  title       String
+  company     String
+  location    String?
+  startDate   DateTime
+  endDate     DateTime?
+  current     Boolean          @default(false)
+  description String           @default("")
+  sortIndex   Int              @default(0)
+
+  @@index([profileId])
+}
+
+model Education {
+  id         String           @id @default(cuid())
+  profileId  String
+  profile    CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  school     String
+  degree     String
+  field      String           @default("")
+  startYear  Int?
+  endYear    Int?
+  sortIndex  Int              @default(0)
+
+  @@index([profileId])
+}
+
+/// Canonical skill vocabulary — shared by candidates and role requirements so
+/// overlap can be computed as a set intersection rather than fuzzy strings.
+model Skill {
+  id           String            @id @default(cuid())
+  name         String            @unique
+  slug         String            @unique
+  category     String            @default("general")
+  candidates   CandidateSkill[]
+  requirements RoleRequirement[]
+}
+
+model CandidateSkill {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  skillId   String
+  skill     Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  level     SkillLevel       @default(INTERMEDIATE)
+  years     Int              @default(0)
+
+  @@unique([profileId, skillId])
+  @@index([skillId])
+}
+
+model Certification {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  issuer    String           @default("")
+  issuedAt  DateTime?
+  expiresAt DateTime?
+  verified  Boolean          @default(false)
+
+  @@index([profileId])
+}
+
+model CandidateLanguage {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  name      String
+  /// CEFR-ish: A1..C2 or NATIVE
+  level     String           @default("B2")
+
+  @@unique([profileId, name])
+}
+
+model ProfileLink {
+  id        String           @id @default(cuid())
+  profileId String
+  profile   CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  label     String
+  url       String
+
+  @@index([profileId])
+}
+
+// ---------------------------------------------------------------- company
+
+model Company {
+  id                 String      @id @default(cuid())
+  name               String
+  slug               String      @unique
+  logoUrl            String?
+  website            String?
+  description        String      @default("")
+  culture            String      @default("")
+  benefits           String[]    @default([])
+  industry           String      @default("")
+  sizeLabel          String      @default("")
+  verified           Boolean     @default(false)
+  verifiedDomain     String?
+  plan               BillingPlan @default(STARTER)
+  seatsPurchased     Int         @default(3)
+  credits            Int         @default(0)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  members       CompanyMember[]
+  roles         Role[]
+  subscription  Subscription?
+  invoices      Invoice[]
+  auditLogs     AuditLog[]
+}
+
+model CompanyMember {
+  id         String      @id @default(cuid())
+  companyId  String
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       CompanyRole @default(RECRUITER)
+  title      String      @default("")
+  active     Boolean     @default(true)
+  invitedAt  DateTime    @default(now())
+  joinedAt   DateTime?
+
+  notes         CandidateNote[]
+  pipelineCards PipelineCard[]
+
+  @@unique([companyId, userId])
+  @@index([companyId, role])
+}
+
+/// Segments the candidate pool (Intern / Full-time / Contract — spec §2).
+model Vertical {
+  id    String @id @default(cuid())
+  name  String @unique
+  slug  String @unique
+  roles Role[]
+}
+
+/// A "role account" — one per open position. Also models the open/browse
+/// account via kind=BROWSE, which has no requirements and sees all eligible
+/// candidates.
+model Role {
+  id          String     @id @default(cuid())
+  companyId   String
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kind        RoleKind   @default(ROLE)
+  title       String
+  description String     @default("")
+  status      RoleStatus @default(DRAFT)
+
+  seniority      Seniority   @default(MID)
+  workType       WorkType    @default(FULL_TIME)
+  location       String      @default("")
+  remotePref     RemotePref  @default(ANY)
+  salaryMin      Int?
+  salaryMax      Int?
+  salaryCurrency String      @default("EUR")
+  minYears       Int         @default(0)
+  languages      String[]    @default([])
+
+  verticalId String?
+  vertical   Vertical? @relation(fields: [verticalId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  requirements  RoleRequirement[]
+  swipes        Swipe[]
+  matches       Match[]
+  pipelineCards PipelineCard[]
+  profileViews  ProfileView[]
+  savedSearches SavedSearch[]
+
+  @@index([companyId, status])
+}
+
+model RoleRequirement {
+  id      String  @id @default(cuid())
+  roleId  String
+  role    Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  skillId String
+  skill   Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  /// must have against nice to have (spec §4)
+  mustHave Boolean    @default(false)
+  minLevel SkillLevel @default(INTERMEDIATE)
+  weight   Int        @default(1)
+
+  @@unique([roleId, skillId])
+  @@index([skillId])
+}
+
+// ---------------------------------------------------------------- the loop
+
+model Swipe {
+  id          String         @id @default(cuid())
+  actor       SwipeActor
+  direction   SwipeDirection
+  candidateId String
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  roleId      String
+  role        Role           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  /// which company member performed it, when actor=ROLE
+  memberId    String?
+  /// optional structured reason on a pass (spec §6 feedback loop)
+  passReason  String?
+  undone      Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+
+  @@unique([actor, candidateId, roleId])
+  @@index([roleId, direction, createdAt])
+  @@index([candidateId, createdAt])
+}
+
+model Match {
+  id          String           @id @default(cuid())
+  candidateId String
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  roleId      String
+  role        Role             @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  /// frozen copy of the score at match time, for analytics
+  scoreAtMatch Int             @default(0)
+  createdAt   DateTime         @default(now())
+
+  conversation Conversation?
+  meetings     Meeting[]
+
+  @@unique([candidateId, roleId])
+  @@index([roleId, createdAt])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  matchId   String    @unique
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  messages  Message[]
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  type           MessageType  @default(TEXT)
+  attachmentUrl  String?
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Meeting {
+  id          String        @id @default(cuid())
+  matchId     String
+  match       Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  type        MeetingType
+  scheduledAt DateTime
+  durationMin Int           @default(30)
+  location    String        @default("")
+  videoUrl    String?
+  status      MeetingStatus @default(PROPOSED)
+  proposedBy  String
+  createdAt   DateTime      @default(now())
+
+  @@index([matchId])
+}
+
+// ---------------------------------------------------------------- ATS-lite
+
+model PipelineCard {
+  id          String           @id @default(cuid())
+  roleId      String
+  role        Role             @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  candidateId String
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  stage       PipelineStage    @default(NEW)
+  shortlisted Boolean          @default(false)
+  movedById   String?
+  movedBy     CompanyMember?   @relation(fields: [movedById], references: [id])
+  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime         @default(now())
+
+  notes CandidateNote[]
+
+  @@unique([roleId, candidateId])
+  @@index([roleId, stage])
+}
+
+model CandidateNote {
+  id       String        @id @default(cuid())
+  cardId   String
+  card     PipelineCard  @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  authorId String
+  author   CompanyMember @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body     String
+  /// VIEWER-level members cannot read internal notes
+  internal Boolean       @default(true)
+  createdAt DateTime     @default(now())
+
+  @@index([cardId, createdAt])
+}
+
+model ProfileView {
+  id          String           @id @default(cuid())
+  roleId      String
+  role        Role             @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  candidateId String
+  candidate   CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+
+  @@index([candidateId, createdAt])
+  @@index([roleId, createdAt])
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  roleId    String
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  name      String
+  query     Json
+  alerts    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([roleId])
+}
+
+// ---------------------------------------------------------------- money
+
+model Subscription {
+  id        String      @id @default(cuid())
+  companyId String      @unique
+  company   Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  plan      BillingPlan @default(STARTER)
+  seats     Int         @default(3)
+  status    String      @default("active")
+  /// stub in Phase 1; swap for a real Stripe id later
+  providerRef      String?
+  currentPeriodEnd DateTime?
+  createdAt        DateTime @default(now())
+}
+
+model Invoice {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  amountCents Int
+  currency    String   @default("EUR")
+  description String
+  paidAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, createdAt])
+}
+
+model Referral {
+  id           String         @id @default(cuid())
+  referrerId   String
+  referrer     User           @relation("referrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  refereeId    String?        @unique
+  referee      User?          @relation("referee", fields: [refereeId], references: [id], onDelete: SetNull)
+  code         String
+  status       ReferralStatus @default(PENDING)
+  rewardIssued Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  qualifiedAt  DateTime?
+
+  @@index([referrerId])
+  @@index([code])
+}
+
+// ---------------------------------------------------------------- trust
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String           @default("")
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// Explicit, timestamped consent — data-use, AI-ranking disclosure (spec §6).
+model ConsentRecord {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      ConsentKind
+  granted   Boolean
+  version   String      @default("1.0")
+  createdAt DateTime    @default(now())
+
+  @@index([userId, kind, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  reporterId   String
+  targetType   String
+  targetId     String
+  reason       String
+  details      String   @default("")
+  resolved     Boolean  @default(false)
+  resolvedNote String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([resolved, createdAt])
+}
+
+/// Messages sent from the public contact form. Stored rather than emailed in
+/// Phase 1, and readable from the admin area, so nothing is silently dropped.
+model ContactMessage {
+  id        String       @id @default(cuid())
+  name      String
+  email     String
+  topic     ContactTopic @default(OTHER)
+  company   String       @default("")
+  body      String
+  /// set when the sender was logged in
+  userId    String?
+  handled   Boolean      @default(false)
+  handledNote String     @default("")
+  createdAt DateTime     @default(now())
+
+  @@index([handled, createdAt])
+}

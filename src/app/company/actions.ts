@@ -1,0 +1,527 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { hashPassword } from "@/lib/auth";
+import { requireMembership, requireOwnedRole, requirePermission, can } from "@/lib/rbac";
+import { audit } from "@/lib/audit";
+import { recordSwipe, undoLastSwipe } from "@/lib/swipe";
+import { slugifySkill } from "@/lib/cv/vocabulary";
+import { randomBytes } from "node:crypto";
+import { PLANS } from "@/lib/plans";
+import type { CompanyRole, PipelineStage, RemotePref, Seniority } from "@prisma/client";
+
+export type ActionState = { error?: string; ok?: string };
+
+// ------------------------------------------------------------ branding
+
+const companySchema = z.object({
+  name: z.string().trim().min(2, "Company name is required"),
+  website: z.string().trim().url("Website must be a valid URL").or(z.literal("")).default(""),
+  logoUrl: z.string().trim().url("Logo must be a valid URL").or(z.literal("")).default(""),
+  industry: z.string().trim().max(60).default(""),
+  sizeLabel: z.string().trim().max(40).default(""),
+  description: z.string().trim().max(2000).default(""),
+  culture: z.string().trim().max(2000).default(""),
+  benefits: z.string().trim().default(""),
+});
+
+export async function saveCompany(_: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requirePermission("company.edit");
+  const parsed = companySchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  await db.company.update({
+    where: { id: ctx.company.id },
+    data: {
+      name: d.name,
+      website: d.website || null,
+      logoUrl: d.logoUrl || null,
+      industry: d.industry,
+      sizeLabel: d.sizeLabel,
+      description: d.description,
+      culture: d.culture,
+      benefits: d.benefits.split(",").map((b) => b.trim()).filter(Boolean),
+    },
+  });
+
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "company.update",
+    entityType: "Company",
+    entityId: ctx.company.id,
+  });
+  revalidatePath("/company/settings");
+  return { ok: "Company profile saved." };
+}
+
+// ------------------------------------------------------------ team & RBAC
+
+export async function inviteMember(_: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requirePermission("team.invite");
+  const parsed = z
+    .object({
+      email: z.string().trim().toLowerCase().email("Enter a valid email"),
+      name: z.string().trim().max(80).default(""),
+      role: z.enum(["ADMIN", "RECRUITER", "VIEWER"]),
+    })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const seatsUsed = await db.companyMember.count({
+    where: { companyId: ctx.company.id, active: true },
+  });
+  if (seatsUsed >= ctx.company.seatsPurchased)
+    return { error: `All ${ctx.company.seatsPurchased} seats are in use. Add a seat in billing first.` };
+
+  const existing = await db.user.findUnique({ where: { email: parsed.data.email } });
+  if (existing) {
+    const already = await db.companyMember.findFirst({
+      where: { companyId: ctx.company.id, userId: existing.id },
+    });
+    if (already) return { error: "That person is already on the team" };
+  }
+
+  // Phase 1: the invite creates the account directly with a temporary password.
+  // Phase 2 swaps this for an emailed invite link.
+  const tempPassword = randomBytes(8).toString("base64url");
+  const user =
+    existing ??
+    (await db.user.create({
+      data: {
+        email: parsed.data.email,
+        passwordHash: await hashPassword(tempPassword),
+        type: "COMPANY",
+      },
+    }));
+
+  await db.companyMember.create({
+    data: {
+      companyId: ctx.company.id,
+      userId: user.id,
+      role: parsed.data.role as CompanyRole,
+      title: parsed.data.name,
+      joinedAt: new Date(),
+    },
+  });
+
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "team.invite",
+    entityType: "CompanyMember",
+    meta: { email: parsed.data.email, role: parsed.data.role },
+  });
+  revalidatePath("/company/team");
+  return {
+    ok: existing
+      ? `${parsed.data.email} was added to the team.`
+      : `${parsed.data.email} was added. Temporary password: ${tempPassword}`,
+  };
+}
+
+export async function changeMemberRole(formData: FormData) {
+  const ctx = await requirePermission("team.changeRole");
+  const memberId = String(formData.get("memberId"));
+  const role = String(formData.get("role")) as CompanyRole;
+
+  const member = await db.companyMember.findFirst({
+    where: { id: memberId, companyId: ctx.company.id },
+  });
+  if (!member) return;
+
+  // Never let the last owner demote themselves out of the company.
+  if (member.role === "OWNER" && role !== "OWNER") {
+    const owners = await db.companyMember.count({
+      where: { companyId: ctx.company.id, role: "OWNER", active: true },
+    });
+    if (owners <= 1) return;
+  }
+
+  await db.companyMember.update({ where: { id: memberId }, data: { role } });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "team.changeRole",
+    entityType: "CompanyMember",
+    entityId: memberId,
+    meta: { from: member.role, to: role },
+  });
+  revalidatePath("/company/team");
+}
+
+export async function setMemberActive(formData: FormData) {
+  const ctx = await requirePermission("team.deactivate");
+  const memberId = String(formData.get("memberId"));
+  const active = formData.get("active") === "true";
+
+  const member = await db.companyMember.findFirst({
+    where: { id: memberId, companyId: ctx.company.id },
+  });
+  if (!member) return;
+  if (member.role === "OWNER" && !active) {
+    const owners = await db.companyMember.count({
+      where: { companyId: ctx.company.id, role: "OWNER", active: true },
+    });
+    if (owners <= 1) return;
+  }
+
+  await db.companyMember.update({ where: { id: memberId }, data: { active } });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: active ? "team.reactivate" : "team.deactivate",
+    entityType: "CompanyMember",
+    entityId: memberId,
+  });
+  revalidatePath("/company/team");
+}
+
+// ------------------------------------------------------------ roles
+
+const roleSchema = z.object({
+  title: z.string().trim().min(2, "Choose a job title"),
+  workType: z.enum(["FULL_TIME", "PART_TIME", "CONTRACT", "FREELANCE", "INTERNSHIP"]),
+  description: z.string().trim().max(4000).default(""),
+  seniority: z.enum(["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL"]),
+  remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
+  location: z.string().trim().max(120).default(""),
+  minYears: z.coerce.number().int().min(0).max(40).default(0),
+  salaryMin: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
+  salaryMax: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
+  verticalId: z.string().optional(),
+  languages: z.string().trim().default(""),
+  mustHaves: z
+    .string()
+    .trim()
+    .min(1, "Add at least one must have skill, otherwise the queue cannot rank anyone"),
+  niceToHaves: z.string().trim().default(""),
+  status: z.enum(["DRAFT", "OPEN", "PAUSED", "CLOSED"]).default("OPEN"),
+});
+
+async function syncRequirements(roleId: string, mustHaves: string[], niceToHaves: string[]) {
+  await db.roleRequirement.deleteMany({ where: { roleId } });
+  const entries = [
+    ...mustHaves.map((name) => ({ name, mustHave: true })),
+    ...niceToHaves.map((name) => ({ name, mustHave: false })),
+  ];
+  for (const entry of entries) {
+    const slug = slugifySkill(entry.name);
+    if (!slug) continue;
+    const skill = await db.skill.upsert({
+      where: { slug },
+      create: { name: entry.name, slug },
+      update: {},
+    });
+    await db.roleRequirement.upsert({
+      where: { roleId_skillId: { roleId, skillId: skill.id } },
+      create: { roleId, skillId: skill.id, mustHave: entry.mustHave, weight: entry.mustHave ? 2 : 1 },
+      update: { mustHave: entry.mustHave },
+    });
+  }
+}
+
+const csv = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
+
+export async function createRole(_: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requirePermission("role.create");
+  const parsed = roleSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  const role = await db.role.create({
+    data: {
+      companyId: ctx.company.id,
+      title: d.title,
+      description: d.description,
+      workType: d.workType,
+      seniority: d.seniority as Seniority,
+      remotePref: d.remotePref as RemotePref,
+      location: d.location,
+      minYears: d.minYears,
+      salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
+      salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
+      verticalId: d.verticalId || null,
+      languages: csv(d.languages),
+      status: d.status,
+    },
+  });
+
+  await syncRequirements(role.id, csv(d.mustHaves), csv(d.niceToHaves));
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "role.create",
+    entityType: "Role",
+    entityId: role.id,
+  });
+  revalidatePath("/company/roles");
+  redirect(`/company/roles/${role.id}/queue`);
+}
+
+export async function updateRole(roleId: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requireOwnedRole(roleId, "role.edit");
+  const parsed = roleSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  await db.role.update({
+    where: { id: roleId },
+    data: {
+      title: d.title,
+      description: d.description,
+      workType: d.workType,
+      seniority: d.seniority as Seniority,
+      remotePref: d.remotePref as RemotePref,
+      location: d.location,
+      minYears: d.minYears,
+      salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
+      salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
+      verticalId: d.verticalId || null,
+      languages: csv(d.languages),
+      status: d.status,
+    },
+  });
+
+  await syncRequirements(roleId, csv(d.mustHaves), csv(d.niceToHaves));
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "role.update",
+    entityType: "Role",
+    entityId: roleId,
+  });
+  revalidatePath(`/company/roles/${roleId}`);
+  return { ok: "Role saved." };
+}
+
+// ------------------------------------------------------------ queue actions
+
+export async function swipeCandidate(
+  roleId: string,
+  candidateId: string,
+  direction: "RIGHT" | "LEFT",
+  passReason?: string,
+) {
+  const ctx = await requireOwnedRole(roleId, "candidate.swipe");
+  const result = await recordSwipe({
+    actor: "ROLE",
+    direction,
+    candidateId,
+    roleId,
+    memberId: ctx.membership.id,
+    actorUserId: ctx.user.id,
+    passReason,
+  });
+  revalidatePath(`/company/roles/${roleId}/queue`);
+  return result;
+}
+
+export async function undoQueueSwipe(roleId: string) {
+  const ctx = await requireOwnedRole(roleId, "candidate.swipe");
+  const result = await undoLastSwipe({ actor: "ROLE", roleId, actorUserId: ctx.user.id });
+  revalidatePath(`/company/roles/${roleId}/queue`);
+  return result.undone ? { ok: true as const } : { ok: false as const, reason: result.reason };
+}
+
+export async function shortlistCandidate(roleId: string, candidateId: string, shortlisted: boolean) {
+  const ctx = await requireOwnedRole(roleId, "pipeline.move");
+  await db.pipelineCard.upsert({
+    where: { roleId_candidateId: { roleId, candidateId } },
+    create: { roleId, candidateId, shortlisted, movedById: ctx.membership.id },
+    update: { shortlisted, movedById: ctx.membership.id },
+  });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: shortlisted ? "pipeline.shortlist" : "pipeline.unshortlist",
+    entityType: "PipelineCard",
+    entityId: `${roleId}:${candidateId}`,
+  });
+  revalidatePath(`/company/roles/${roleId}/queue`);
+  revalidatePath(`/company/roles/${roleId}/pipeline`);
+  return { ok: true as const };
+}
+
+export async function moveCard(formData: FormData) {
+  const roleId = String(formData.get("roleId"));
+  const candidateId = String(formData.get("candidateId"));
+  const stage = String(formData.get("stage")) as PipelineStage;
+  const ctx = await requireOwnedRole(roleId, "pipeline.move");
+
+  await db.pipelineCard.upsert({
+    where: { roleId_candidateId: { roleId, candidateId } },
+    create: { roleId, candidateId, stage, movedById: ctx.membership.id },
+    update: { stage, movedById: ctx.membership.id },
+  });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "pipeline.move",
+    entityType: "PipelineCard",
+    entityId: `${roleId}:${candidateId}`,
+    meta: { stage },
+  });
+  revalidatePath(`/company/roles/${roleId}/pipeline`);
+}
+
+export async function addNote(formData: FormData) {
+  const roleId = String(formData.get("roleId"));
+  const candidateId = String(formData.get("candidateId"));
+  const body = String(formData.get("body") ?? "").trim();
+  if (!body) return;
+  const ctx = await requireOwnedRole(roleId, "candidate.note");
+
+  const card = await db.pipelineCard.upsert({
+    where: { roleId_candidateId: { roleId, candidateId } },
+    create: { roleId, candidateId, movedById: ctx.membership.id },
+    update: {},
+  });
+  await db.candidateNote.create({
+    data: { cardId: card.id, authorId: ctx.membership.id, body },
+  });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "candidate.note",
+    entityType: "PipelineCard",
+    entityId: card.id,
+  });
+  revalidatePath(`/company/roles/${roleId}/pipeline`);
+  revalidatePath(`/company/candidates/${candidateId}`);
+}
+
+/** Logs that a recruiter opened a profile, which the candidate sees as "viewed by". */
+export async function recordProfileView(roleId: string, candidateId: string) {
+  const ctx = await requireMembership();
+  if (!can(ctx.role, "candidate.view")) return;
+  const role = await db.role.findFirst({ where: { id: roleId, companyId: ctx.company.id } });
+  if (!role) return;
+
+  const recent = await db.profileView.findFirst({
+    where: { roleId, candidateId, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } },
+  });
+  if (recent) return;
+  await db.profileView.create({ data: { roleId, candidateId } });
+}
+
+// ------------------------------------------------------------ billing (stub)
+
+export async function changeSeats(formData: FormData) {
+  const ctx = await requirePermission("billing.manage");
+  const seats = Math.max(1, Math.min(200, Number(formData.get("seats") ?? 3)));
+  const active = await db.companyMember.count({ where: { companyId: ctx.company.id, active: true } });
+  if (seats < active) return;
+
+  await db.company.update({ where: { id: ctx.company.id }, data: { seatsPurchased: seats } });
+  await db.subscription.updateMany({ where: { companyId: ctx.company.id }, data: { seats } });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "billing.seats",
+    entityType: "Subscription",
+    meta: { seats },
+  });
+  revalidatePath("/company/billing");
+}
+
+export async function changePlan(formData: FormData) {
+  const ctx = await requirePermission("billing.manage");
+  const plan = String(formData.get("plan")) as "STARTER" | "GROWTH" | "SCALE";
+  await db.company.update({ where: { id: ctx.company.id }, data: { plan } });
+  await db.subscription.updateMany({ where: { companyId: ctx.company.id }, data: { plan } });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "billing.plan",
+    entityType: "Subscription",
+    meta: { plan },
+  });
+  revalidatePath("/company/billing");
+}
+
+
+// ------------------------------------------------------------ checkout (mock)
+
+/**
+ * Simulated checkout.
+ *
+ * This is what the real Stripe integration will replace. It deliberately
+ * mirrors the shape of the real thing: a subscription is created or changed,
+ * an invoice is written, and the change is audited. What it does NOT do is
+ * touch a card, because in production the card never reaches this server at
+ * all: Stripe Checkout hosts that step and sends back a session id.
+ *
+ * When Stripe goes in, the body of this function becomes: create a Checkout
+ * Session, redirect, and move the invoice write into the webhook handler.
+ */
+export async function completeMockCheckout(input: {
+  plan: "FREE" | "STARTER" | "GROWTH" | "SCALE";
+  seats: number;
+  card: string;
+}) {
+  const ctx = await requirePermission("billing.manage");
+
+  const spec = PLANS.find((p) => p.id === input.plan);
+  if (!spec) return { ok: false as const, error: "Unknown plan" };
+
+  const activeMembers = await db.companyMember.count({
+    where: { companyId: ctx.company.id, active: true },
+  });
+  const seats = Math.max(spec.includedSeats, Math.min(200, input.seats));
+  if (seats < activeMembers)
+    return {
+      ok: false as const,
+      error: `You have ${activeMembers} active members, so you cannot drop below ${activeMembers} seats.`,
+    };
+
+  const extraSeats = Math.max(0, seats - spec.includedSeats);
+  const amountCents = (spec.priceMonthly + extraSeats * spec.extraSeatPrice) * 100;
+
+  const periodEnd = new Date();
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+
+  await db.$transaction(async (tx) => {
+    await tx.company.update({
+      where: { id: ctx.company.id },
+      data: { plan: input.plan, seatsPurchased: seats, credits: { increment: spec.monthlyCredits } },
+    });
+    await tx.subscription.upsert({
+      where: { companyId: ctx.company.id },
+      create: {
+        companyId: ctx.company.id,
+        plan: input.plan,
+        seats,
+        status: "active",
+        providerRef: `mock_sub_${Date.now()}`,
+        currentPeriodEnd: periodEnd,
+      },
+      update: { plan: input.plan, seats, status: "active", currentPeriodEnd: periodEnd },
+    });
+    if (amountCents > 0) {
+      await tx.invoice.create({
+        data: {
+          companyId: ctx.company.id,
+          amountCents,
+          description: `${spec.name} plan, ${seats} seats`,
+          paidAt: new Date(),
+        },
+      });
+    }
+  });
+
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "billing.checkout",
+    entityType: "Subscription",
+    meta: { plan: input.plan, seats, amountCents, card: input.card, simulated: true },
+  });
+
+  revalidatePath("/company/billing");
+  return { ok: true as const, amountCents, seats, plan: spec.name, periodEnd: periodEnd.toISOString() };
+}

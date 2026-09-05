@@ -1,0 +1,425 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireCandidate } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { computeStrength, MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
+import { notify } from "@/lib/notifications";
+import { recordSwipe, undoLastSwipe } from "@/lib/swipe";
+import { slugifySkill } from "@/lib/cv/vocabulary";
+import { getCvParser, type ParsedCv } from "@/lib/cv";
+import { flags } from "@/lib/flags";
+import type { Availability, RemotePref, Seniority, SkillLevel, WorkType } from "@prisma/client";
+
+export type ActionState = { error?: string; ok?: string };
+
+/** Recomputes and persists the strength score after any profile edit. */
+export async function refreshStrength(profileId: string) {
+  const p = await db.candidateProfile.findUniqueOrThrow({
+    where: { id: profileId },
+    include: {
+      _count: {
+        select: {
+          skills: true,
+          experiences: true,
+          educations: true,
+          certifications: true,
+          languages: true,
+          links: true,
+        },
+      },
+    },
+  });
+  const { score } = computeStrength({
+    headline: p.headline,
+    bio: p.bio,
+    photoUrl: p.photoUrl,
+    location: p.location,
+    seniority: p.seniority,
+    salaryMin: p.salaryMin,
+    desiredRoles: p.desiredRoles,
+    skillCount: p._count.skills,
+    experienceCount: p._count.experiences,
+    educationCount: p._count.educations,
+    certificationCount: p._count.certifications,
+    languageCount: p._count.languages,
+    linkCount: p._count.links,
+  });
+  await db.candidateProfile.update({ where: { id: profileId }, data: { strengthScore: score } });
+  await maybeIssueReferralReward(p.userId, score);
+  return score;
+}
+
+/**
+ * A referral qualifies once the referee's profile crosses the matching
+ * threshold. Signing up alone is not worth a reward (spec §3).
+ */
+async function maybeIssueReferralReward(refereeUserId: string, score: number) {
+  if (score < MIN_STRENGTH_TO_MATCH) return;
+  const referral = await db.referral.findUnique({ where: { refereeId: refereeUserId } });
+  if (!referral || referral.rewardIssued) return;
+
+  const until = new Date();
+  until.setMonth(until.getMonth() + 1);
+
+  await db.referral.update({
+    where: { id: referral.id },
+    data: { status: "REWARDED", rewardIssued: true, qualifiedAt: new Date() },
+  });
+
+  for (const userId of [referral.referrerId, refereeUserId]) {
+    await db.candidateProfile.updateMany({
+      where: { userId },
+      data: { boostActive: true, boostUntil: until },
+    });
+    await notify({
+      userId,
+      type: "REFERRAL_REWARD",
+      title: "You earned a free month of Boost",
+      body: "Your referral qualified. Boost is on until " + until.toLocaleDateString() + ".",
+      href: "/candidate/referrals",
+    });
+  }
+}
+
+// ------------------------------------------------------------ profile
+
+const csv = (v: FormDataEntryValue | null) =>
+  String(v ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const profileSchema = z.object({
+  fullName: z.string().trim().min(2, "Name is required"),
+  headline: z.string().trim().max(120).default(""),
+  bio: z.string().trim().max(2000).default(""),
+  location: z.string().trim().max(120).default(""),
+  photoUrl: z.string().trim().url("Photo must be a valid URL").or(z.literal("")).default(""),
+  availability: z.enum(["ACTIVELY_LOOKING", "OPEN", "NOT_LOOKING"]),
+  remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
+  seniority: z.enum(["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL"]).or(z.literal("")),
+  salaryMin: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
+  salaryMax: z.coerce.number().int().min(0).max(10_000_000).or(z.nan()).optional(),
+});
+
+export async function saveProfile(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { profileId, user } = await requireCandidate();
+  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  await db.candidateProfile.update({
+    where: { id: profileId },
+    data: {
+      fullName: d.fullName,
+      headline: d.headline,
+      bio: d.bio,
+      location: d.location,
+      photoUrl: d.photoUrl || null,
+      availability: d.availability as Availability,
+      remotePref: d.remotePref as RemotePref,
+      seniority: d.seniority ? (d.seniority as Seniority) : null,
+      salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
+      salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
+      desiredRoles: formData.getAll("desiredRoles").map(String).filter(Boolean),
+      workTypes: (formData.getAll("workTypes").map(String).filter(Boolean) as WorkType[]) ?? [],
+      industries: csv(formData.get("industries")),
+    },
+  });
+
+  await refreshStrength(profileId);
+  await audit({ actorId: user.id, action: "profile.update", entityType: "CandidateProfile", entityId: profileId });
+  revalidatePath("/candidate/profile");
+  return { ok: "Profile saved." };
+}
+
+export async function setPrivacy(formData: FormData) {
+  const { profileId, user } = await requireCandidate();
+  const confidential = formData.get("confidential") === "on";
+  await db.candidateProfile.update({ where: { id: profileId }, data: { confidential } });
+  await audit({
+    actorId: user.id,
+    action: "profile.confidential",
+    entityType: "CandidateProfile",
+    entityId: profileId,
+    meta: { confidential },
+  });
+  revalidatePath("/candidate/settings");
+}
+
+export async function toggleBoost() {
+  if (!flags.candidateBoost) return;
+  const { profileId, user } = await requireCandidate();
+  const current = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
+  const next = !current.boostActive;
+  const until = new Date();
+  until.setMonth(until.getMonth() + 1);
+  await db.candidateProfile.update({
+    where: { id: profileId },
+    data: { boostActive: next, boostUntil: next ? until : null },
+  });
+  await audit({ actorId: user.id, action: next ? "boost.enable" : "boost.disable", entityType: "CandidateProfile", entityId: profileId });
+  revalidatePath("/candidate/settings");
+}
+
+// ------------------------------------------------------------ sub-entities
+
+export async function addSkill(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  const name = String(formData.get("skill") ?? "").trim();
+  if (!name) return;
+  const slug = slugifySkill(name);
+  const skill = await db.skill.upsert({
+    where: { slug },
+    create: { name, slug },
+    update: {},
+  });
+  await db.candidateSkill.upsert({
+    where: { profileId_skillId: { profileId, skillId: skill.id } },
+    create: {
+      profileId,
+      skillId: skill.id,
+      level: (String(formData.get("level") ?? "INTERMEDIATE") as SkillLevel) ?? "INTERMEDIATE",
+      years: Number(formData.get("years") ?? 0) || 0,
+    },
+    update: { level: String(formData.get("level") ?? "INTERMEDIATE") as SkillLevel },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function removeSkill(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.candidateSkill.deleteMany({
+    where: { profileId, skillId: String(formData.get("skillId")) },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function addExperience(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  const title = String(formData.get("title") ?? "").trim();
+  const company = String(formData.get("company") ?? "").trim();
+  if (!title || !company) return;
+  const start = String(formData.get("startDate") ?? "");
+  const end = String(formData.get("endDate") ?? "");
+  const current = formData.get("current") === "on";
+  await db.experience.create({
+    data: {
+      profileId,
+      title,
+      company,
+      location: String(formData.get("location") ?? ""),
+      description: String(formData.get("description") ?? ""),
+      startDate: start ? new Date(start) : new Date(),
+      endDate: current || !end ? null : new Date(end),
+      current,
+    },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function removeExperience(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.experience.deleteMany({ where: { id: String(formData.get("id")), profileId } });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function addEducation(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  const school = String(formData.get("school") ?? "").trim();
+  if (!school) return;
+  await db.education.create({
+    data: {
+      profileId,
+      school,
+      degree: String(formData.get("degree") ?? ""),
+      field: String(formData.get("field") ?? ""),
+      endYear: Number(formData.get("endYear") ?? 0) || null,
+    },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function removeEducation(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.education.deleteMany({ where: { id: String(formData.get("id")), profileId } });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function addLanguage(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  const name = String(formData.get("name") ?? "").trim();
+  if (!name) return;
+  await db.candidateLanguage.upsert({
+    where: { profileId_name: { profileId, name } },
+    create: { profileId, name, level: String(formData.get("level") ?? "B2") },
+    update: { level: String(formData.get("level") ?? "B2") },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function removeLanguage(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.candidateLanguage.deleteMany({ where: { id: String(formData.get("id")), profileId } });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function addLink(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  const url = String(formData.get("url") ?? "").trim();
+  if (!url) return;
+  await db.profileLink.create({
+    data: { profileId, url, label: String(formData.get("label") ?? "Link") },
+  });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+export async function removeLink(formData: FormData) {
+  const { profileId } = await requireCandidate();
+  await db.profileLink.deleteMany({ where: { id: String(formData.get("id")), profileId } });
+  await refreshStrength(profileId);
+  revalidatePath("/candidate/profile");
+}
+
+// ------------------------------------------------------------ CV import
+
+export async function parseCv(_: unknown, formData: FormData): Promise<{ error?: string; cv?: ParsedCv }> {
+  await requireCandidate();
+  const file = formData.get("cv");
+  let text = String(formData.get("text") ?? "");
+
+  if (file instanceof File && file.size > 0) {
+    if (file.size > 2_000_000) return { error: "That file is larger than 2 MB." };
+    text = await file.text();
+  }
+  if (text.trim().length < 40)
+    return { error: "Paste your CV text or upload a .txt / .md file with at least a few lines." };
+
+  const cv = await getCvParser().parse(text);
+  return { cv };
+}
+
+/** Writes a reviewed, candidate-approved parse result into the profile. */
+export async function applyCv(payload: ParsedCv) {
+  const { profileId, user } = await requireCandidate();
+
+  await db.candidateProfile.update({
+    where: { id: profileId },
+    data: {
+      ...(payload.fullName ? { fullName: payload.fullName } : {}),
+      ...(payload.headline ? { headline: payload.headline } : {}),
+      ...(payload.location ? { location: payload.location } : {}),
+      ...(payload.bio ? { bio: payload.bio } : {}),
+    },
+  });
+
+  for (const name of payload.skills.slice(0, 40)) {
+    const slug = slugifySkill(name);
+    const skill = await db.skill.upsert({ where: { slug }, create: { name, slug }, update: {} });
+    await db.candidateSkill.upsert({
+      where: { profileId_skillId: { profileId, skillId: skill.id } },
+      create: { profileId, skillId: skill.id },
+      update: {},
+    });
+  }
+
+  for (const [i, exp] of payload.experiences.slice(0, 12).entries()) {
+    await db.experience.create({
+      data: {
+        profileId,
+        title: exp.title || "Role",
+        company: exp.company || "Not stated",
+        description: exp.description,
+        current: exp.current,
+        startDate: exp.startDate ? new Date(exp.startDate) : new Date(),
+        endDate: exp.endDate ? new Date(exp.endDate) : null,
+        sortIndex: i,
+      },
+    });
+  }
+
+  for (const [i, edu] of payload.educations.slice(0, 8).entries()) {
+    await db.education.create({
+      data: {
+        profileId,
+        school: edu.school || "Not stated",
+        degree: edu.degree || "",
+        field: edu.field ?? "",
+        startYear: edu.startYear,
+        endYear: edu.endYear,
+        sortIndex: i,
+      },
+    });
+  }
+
+  for (const name of payload.languages.slice(0, 10)) {
+    await db.candidateLanguage.upsert({
+      where: { profileId_name: { profileId, name } },
+      create: { profileId, name },
+      update: {},
+    });
+  }
+
+  for (const name of payload.certifications.slice(0, 10)) {
+    await db.certification.create({ data: { profileId, name } });
+  }
+
+  for (const link of payload.links.slice(0, 6)) {
+    await db.profileLink.create({ data: { profileId, label: link.label, url: link.url } });
+  }
+
+  const score = await refreshStrength(profileId);
+  await audit({
+    actorId: user.id,
+    action: "profile.cvImport",
+    entityType: "CandidateProfile",
+    entityId: profileId,
+    meta: { skills: payload.skills.length, experiences: payload.experiences.length },
+  });
+  return { score };
+}
+
+export async function finishOnboarding() {
+  await requireCandidate();
+  redirect("/candidate/profile");
+}
+
+// ------------------------------------------------------------ swiping
+
+export async function swipeRole(roleId: string, direction: "RIGHT" | "LEFT", passReason?: string) {
+  const { profileId, user } = await requireCandidate();
+  const profile = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
+  if (direction === "RIGHT" && profile.strengthScore < 50) {
+    return { error: "Get your profile to 50% before you can express interest." };
+  }
+  const result = await recordSwipe({
+    actor: "CANDIDATE",
+    direction,
+    candidateId: profileId,
+    roleId,
+    actorUserId: user.id,
+    passReason,
+  });
+  revalidatePath("/candidate/discover");
+  return result;
+}
+
+export async function undoMySwipe() {
+  const { profileId, user } = await requireCandidate();
+  const result = await undoLastSwipe({ actor: "CANDIDATE", candidateId: profileId, actorUserId: user.id });
+  revalidatePath("/candidate/discover");
+  return result.undone ? { ok: true as const } : { ok: false as const, reason: result.reason };
+}

@@ -1,0 +1,202 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
+import { audit } from "@/lib/audit";
+import { computeStrength } from "@/lib/profile-strength";
+import { randomBytes } from "node:crypto";
+
+export type FormState = { error?: string; ok?: boolean };
+
+const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address");
+
+/**
+ * Login accepts a plain username as well as an email, so short demo accounts
+ * work. Signup still requires a real address, because that is the only way we
+ * can ever reach somebody.
+ */
+const identifierSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Enter your email or username");
+const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
+
+function slugify(value: string) {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40) || "company"
+  );
+}
+
+function referralCode() {
+  return randomBytes(4).toString("hex").toUpperCase();
+}
+
+// ------------------------------------------------------------ signup
+
+const candidateSignup = z.object({
+  fullName: z.string().trim().min(2, "Tell us your name"),
+  email: emailSchema,
+  password: passwordSchema,
+  consent: z.literal("on", { message: "You must accept the terms to continue" }),
+  referral: z.string().trim().optional(),
+});
+
+export async function signUpCandidate(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = candidateSignup.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { fullName, email, password, referral } = parsed.data;
+
+  if (await db.user.findUnique({ where: { email } }))
+    return { error: "An account with that email already exists" };
+
+  const strength = computeStrength({
+    headline: "",
+    bio: "",
+    photoUrl: null,
+    location: "",
+    seniority: null,
+    salaryMin: null,
+    desiredRoles: [],
+    skillCount: 0,
+    experienceCount: 0,
+    educationCount: 0,
+    certificationCount: 0,
+    languageCount: 0,
+    linkCount: 0,
+  });
+
+  const user = await db.user.create({
+    data: {
+      email,
+      passwordHash: await hashPassword(password),
+      type: "CANDIDATE",
+      candidateProfile: {
+        create: { fullName, strengthScore: strength.score, referralCode: referralCode() },
+      },
+      consents: {
+        create: [
+          { kind: "TERMS", granted: true },
+          { kind: "DATA_PROCESSING", granted: true },
+          { kind: "AI_RANKING_DISCLOSURE", granted: true },
+        ],
+      },
+    },
+  });
+
+  // Referral attribution. The reward is issued once the referee qualifies.
+  if (referral) {
+    const referrer = await db.candidateProfile.findUnique({
+      where: { referralCode: referral.toUpperCase() },
+    });
+    if (referrer && referrer.userId !== user.id) {
+      await db.referral.create({
+        data: { referrerId: referrer.userId, refereeId: user.id, code: referral.toUpperCase() },
+      });
+    }
+  }
+
+  await audit({ actorId: user.id, action: "user.signup", entityType: "User", entityId: user.id, meta: { type: "CANDIDATE" } });
+  await createSession(user.id, "CANDIDATE");
+  redirect("/candidate/onboarding");
+}
+
+const companySignup = z.object({
+  fullName: z.string().trim().min(2, "Tell us your name"),
+  companyName: z.string().trim().min(2, "Enter your company name"),
+  email: emailSchema,
+  password: passwordSchema,
+  consent: z.literal("on", { message: "You must accept the terms to continue" }),
+});
+
+export async function signUpCompany(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = companySignup.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { fullName, companyName, email, password } = parsed.data;
+
+  if (await db.user.findUnique({ where: { email } }))
+    return { error: "An account with that email already exists" };
+
+  let slug = slugify(companyName);
+  if (await db.company.findUnique({ where: { slug } })) slug = `${slug}-${randomBytes(2).toString("hex")}`;
+
+  const user = await db.user.create({
+    data: {
+      email,
+      passwordHash: await hashPassword(password),
+      type: "COMPANY",
+      consents: {
+        create: [
+          { kind: "TERMS", granted: true },
+          { kind: "DATA_PROCESSING", granted: true },
+        ],
+      },
+    },
+  });
+
+  const company = await db.company.create({
+    data: {
+      name: companyName,
+      slug,
+      verifiedDomain: email.split("@")[1],
+      subscription: { create: { plan: "STARTER", seats: 3 } },
+      members: {
+        create: { userId: user.id, role: "OWNER", title: fullName, joinedAt: new Date() },
+      },
+    },
+  });
+
+  // Every company starts with a browse account so it can look around before
+  // writing its first role.
+  await db.role.create({
+    data: {
+      companyId: company.id,
+      kind: "BROWSE",
+      title: "Open browse",
+      status: "OPEN",
+      description: "No requirements set, so it sees every eligible candidate.",
+    },
+  });
+
+  await audit({ actorId: user.id, companyId: company.id, action: "company.created", entityType: "Company", entityId: company.id });
+  await createSession(user.id, "COMPANY");
+  redirect("/company/onboarding");
+}
+
+// ------------------------------------------------------------ login / logout
+
+export async function logIn(_: FormState, formData: FormData): Promise<FormState> {
+  const parsed = z
+    .object({ email: identifierSchema, password: z.string().min(1, "Enter your password") })
+    .safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const user = await db.user.findUnique({ where: { email: parsed.data.email } });
+  if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash)))
+    return { error: "Email or password is incorrect" };
+  if (user.status !== "ACTIVE") return { error: "That account is not active" };
+
+  await createSession(user.id, user.type);
+  await audit({ actorId: user.id, action: "user.login", entityType: "User", entityId: user.id });
+
+  // Recruiters land on browse, not on a dashboard. The first thing you want
+  // on opening a hiring tool is people, not a summary of yesterday.
+  redirect(
+    user.type === "CANDIDATE"
+      ? "/candidate/discover"
+      : user.type === "ADMIN"
+        ? "/admin"
+        : "/company/browse",
+  );
+}
+
+export async function logOut() {
+  await destroySession();
+  redirect("/");
+}

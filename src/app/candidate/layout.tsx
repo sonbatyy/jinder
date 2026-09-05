@@ -1,0 +1,35 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { AppShell } from "@/components/app-shell";
+
+export default async function CandidateLayout({ children }: { children: React.ReactNode }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.type !== "CANDIDATE") redirect(user.type === "ADMIN" ? "/admin" : "/company/browse");
+
+  const profile = user.candidateProfile;
+  if (!profile) redirect("/login");
+
+  const [unread, matchCount] = await Promise.all([
+    db.notification.count({ where: { userId: user.id, readAt: null } }),
+    db.match.count({ where: { candidateId: profile.id } }),
+  ]);
+
+  return (
+    <AppShell
+      unread={unread}
+      userLabel={profile.fullName}
+      userSub={`Profile ${profile.strengthScore}% complete`}
+      nav={[
+        { href: "/candidate/discover", label: "Discover" },
+        { href: "/candidate/matches", label: "Matches", badge: matchCount },
+        { href: "/candidate/profile", label: "Profile" },
+        { href: "/candidate/referrals", label: "Referrals" },
+        { href: "/candidate/settings", label: "Settings" },
+      ]}
+    >
+      {children}
+    </AppShell>
+  );
+}

@@ -1,0 +1,361 @@
+"use client";
+
+import { useCallback, useEffect, useState, useTransition } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
+import { swipeRole, undoMySwipe } from "../actions";
+import { MatchExplanation } from "@/components/match-explanation";
+import { Alert, Badge, Button, Card, ScoreRing } from "@/components/ui";
+import type { MatchScore } from "@/lib/matching/types";
+
+export type RoleCardData = {
+  id: string;
+  title: string;
+  description: string;
+  company: {
+    name: string;
+    logoUrl: string | null;
+    description: string;
+    culture: string;
+    benefits: string[];
+    verified: boolean;
+    industry: string;
+    sizeLabel: string;
+  };
+  location: string;
+  remotePref: string;
+  seniority: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string;
+  vertical: string | null;
+  mustHaves: string[];
+  niceToHaves: string[];
+  score: MatchScore;
+};
+
+const SWIPE_THRESHOLD = 110;
+
+export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: boolean }) {
+  const [index, setIndex] = useState(0);
+  const [exit, setExit] = useState<"RIGHT" | "LEFT" | null>(null);
+  const [matchToast, setMatchToast] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  const current = cards[index];
+  const next = cards[index + 1];
+
+  const commit = useCallback(
+    (direction: "RIGHT" | "LEFT") => {
+      if (!current || pending) return;
+      if (direction === "RIGHT" && !canLike) {
+        setError("Get your profile to 50% before you can express interest.");
+        return;
+      }
+      setError(null);
+      setExit(direction);
+      const roleId = current.id;
+
+      startTransition(async () => {
+        const result = await swipeRole(roleId, direction);
+        if (result && "error" in result && result.error) setError(result.error);
+        else if (result && "matched" in result && result.matched)
+          setMatchToast(`It's a match. ${result.roleTitle} at ${result.companyName}`);
+        setIndex((i) => i + 1);
+        setExpanded(false);
+        setExit(null);
+      });
+    },
+    [canLike, current, pending],
+  );
+
+  const undo = () => {
+    startTransition(async () => {
+      const result = await undoMySwipe();
+      if (result.ok) {
+        setIndex((i) => Math.max(0, i - 1));
+        setError(null);
+      } else {
+        setError(result.reason ?? "Nothing to undo.");
+      }
+    });
+  };
+
+  // Keyboard parity with the gesture, since the deck must work without a mouse.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+      if (e.key === "ArrowRight") commit("RIGHT");
+      if (e.key === "ArrowLeft") commit("LEFT");
+      if (e.key.toLowerCase() === "u") undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [commit]);
+
+  useEffect(() => {
+    if (!matchToast) return;
+    const t = setTimeout(() => setMatchToast(null), 7000);
+    return () => clearTimeout(t);
+  }, [matchToast]);
+
+  if (!current) {
+    return (
+      <Card className="p-8 text-center">
+        <p className="text-lg font-semibold">That&apos;s everyone for now</p>
+        <p className="mt-1 text-sm text-muted">
+          You&apos;ve been through every role that matches you today.
+        </p>
+        <div className="mt-4 flex justify-center gap-3">
+          <Button tone="neutral" onClick={undo} disabled={pending}>
+            Undo last swipe
+          </Button>
+          <Link href="/candidate/matches" className="inline-flex items-center text-sm font-medium text-accent hover:underline">
+            See your matches →
+          </Link>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <div>
+      {error ? (
+        <div className="mb-4">
+          <Alert tone="danger">{error}</Alert>
+        </div>
+      ) : null}
+
+      <div className="relative" style={{ minHeight: expanded ? undefined : 560 }}>
+        {next && !expanded ? (
+          <div className="pointer-events-none absolute inset-x-3 top-3 -z-10">
+            <Card className="h-[540px] opacity-60" aria-hidden />
+          </div>
+        ) : null}
+
+        <AnimatePresence mode="popLayout">
+          <SwipeCard
+            key={current.id}
+            card={current}
+            expanded={expanded}
+            onToggleExpand={() => setExpanded((v) => !v)}
+            onCommit={commit}
+            forcedExit={exit}
+          />
+        </AnimatePresence>
+      </div>
+
+      <div className="mt-5 flex items-center justify-center gap-3">
+        <Button
+          tone="neutral"
+          size="lg"
+          className="flex-1"
+          onClick={() => commit("LEFT")}
+          disabled={pending}
+          aria-label="Pass on this role"
+        >
+          ✕ Pass
+        </Button>
+        <Button tone="ghost" onClick={undo} disabled={pending} aria-label="Undo last swipe" title="Undo (U)">
+          ↺
+        </Button>
+        <Button
+          tone="like"
+          size="lg"
+          className="flex-1"
+          onClick={() => commit("RIGHT")}
+          disabled={pending || !canLike}
+          aria-label="Express interest in this role"
+        >
+          ♥ Interested
+        </Button>
+      </div>
+      <p className="mt-3 text-center text-xs text-faint">
+        Drag the card, use ← / → , or press U to undo. {cards.length - index} roles left.
+      </p>
+
+      {matchToast ? (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-white shadow-[var(--shadow-pop)]"
+        >
+          {matchToast}{" "}
+          <Link href="/candidate/matches" className="underline">
+            Open chat
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SwipeCard({
+  card,
+  expanded,
+  onToggleExpand,
+  onCommit,
+  forcedExit,
+}: {
+  card: RoleCardData;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onCommit: (direction: "RIGHT" | "LEFT") => void;
+  forcedExit: "RIGHT" | "LEFT" | null;
+}) {
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-260, 260], [-12, 12]);
+  const likeOpacity = useTransform(x, [30, 130], [0, 1]);
+  const passOpacity = useTransform(x, [-130, -30], [1, 0]);
+
+  const salary =
+    card.salaryMin || card.salaryMax
+      ? `${card.salaryCurrency === "EUR" ? "€" : ""}${(card.salaryMin ?? 0).toLocaleString()}${
+          card.salaryMax ? ` to ${card.salaryMax.toLocaleString()}` : "+"
+        }`
+      : "Not disclosed";
+
+  return (
+    <motion.div
+      className="no-select"
+      style={{ x, rotate }}
+      drag={expanded ? false : "x"}
+      dragConstraints={{ left: 0, right: 0 }}
+      dragElastic={0.7}
+      onDragEnd={(_, info) => {
+        if (info.offset.x > SWIPE_THRESHOLD) onCommit("RIGHT");
+        else if (info.offset.x < -SWIPE_THRESHOLD) onCommit("LEFT");
+      }}
+      initial={{ scale: 0.97, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      exit={{
+        x: forcedExit === "RIGHT" ? 520 : forcedExit === "LEFT" ? -520 : 0,
+        opacity: 0,
+        transition: { duration: 0.22 },
+      }}
+    >
+      <Card className="relative overflow-hidden">
+        <motion.span
+          style={{ opacity: likeOpacity }}
+          className="pointer-events-none absolute right-5 top-5 z-10 rotate-12 rounded-lg border-2 border-[var(--accent)] px-3 py-1 text-sm font-bold uppercase tracking-wide text-[var(--accent)]"
+        >
+          Interested
+        </motion.span>
+        <motion.span
+          style={{ opacity: passOpacity }}
+          className="pointer-events-none absolute left-5 top-5 z-10 -rotate-12 rounded-lg border-2 border-[var(--danger)] px-3 py-1 text-sm font-bold uppercase tracking-wide text-[var(--danger)]"
+        >
+          Pass
+        </motion.span>
+
+        <div className="flex items-start gap-4 border-b border-border bg-surface-2 p-5">
+          <CompanyMark name={card.company.name} logoUrl={card.company.logoUrl} />
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-semibold tracking-tight">{card.title}</h2>
+            <p className="truncate text-sm text-muted">
+              {card.company.name}
+              {card.company.verified ? <span className="ml-1 text-[var(--ok)]" title="Verified company">✓</span> : null}
+              {card.location ? ` · ${card.location}` : ""} · {label(card.remotePref)}
+            </p>
+            <p className="mt-1 text-sm font-medium">{salary}</p>
+          </div>
+          <ScoreRing score={card.score.score} size={56} />
+        </div>
+
+        <div className="space-y-4 p-5">
+          <div className="flex flex-wrap gap-1.5">
+            <Badge tone="accent">{label(card.seniority)}</Badge>
+            {card.vertical ? <Badge>{card.vertical}</Badge> : null}
+            {card.company.industry ? <Badge>{card.company.industry}</Badge> : null}
+            {card.company.sizeLabel ? <Badge>{card.company.sizeLabel}</Badge> : null}
+          </div>
+
+          {card.description ? (
+            <p className={expanded ? "text-sm leading-relaxed text-muted" : "line-clamp-3 text-sm leading-relaxed text-muted"}>
+              {card.description}
+            </p>
+          ) : null}
+
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-faint">Must have</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {card.mustHaves.length ? (
+                card.mustHaves.map((s) => <Badge key={s} tone="brand">{s}</Badge>)
+              ) : (
+                <span className="text-sm text-faint">Nothing mandatory</span>
+              )}
+            </div>
+          </div>
+
+          {card.niceToHaves.length ? (
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-faint">Nice to have</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {card.niceToHaves.slice(0, expanded ? 40 : 8).map((s) => (
+                  <Badge key={s}>{s}</Badge>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {expanded ? (
+            <>
+              <div className="rounded-xl bg-surface-2 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-faint">Why this score</p>
+                <div className="mt-3">
+                  <MatchExplanation score={card.score} />
+                </div>
+              </div>
+
+              {card.company.description || card.company.culture || card.company.benefits.length ? (
+                <div className="rounded-xl bg-surface-2 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-faint">
+                    About {card.company.name}
+                  </p>
+                  {card.company.description ? (
+                    <p className="mt-2 text-sm leading-relaxed text-muted">{card.company.description}</p>
+                  ) : null}
+                  {card.company.culture ? (
+                    <p className="mt-2 text-sm leading-relaxed text-muted">{card.company.culture}</p>
+                  ) : null}
+                  {card.company.benefits.length ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {card.company.benefits.map((b) => (
+                        <Badge key={b} tone="ok">{b}</Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            className="w-full rounded-xl border border-border py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
+          >
+            {expanded ? "Show less" : "Why we matched you · company details"}
+          </button>
+        </div>
+      </Card>
+    </motion.div>
+  );
+}
+
+function CompanyMark({ name, logoUrl }: { name: string; logoUrl: string | null }) {
+  if (logoUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={logoUrl} alt="" className="size-14 shrink-0 rounded-2xl object-cover" />;
+  }
+  return (
+    <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-lg font-semibold text-accent">
+      {name.slice(0, 2).toUpperCase()}
+    </span>
+  );
+}
+
+function label(value: string) {
+  return value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, " ");
+}

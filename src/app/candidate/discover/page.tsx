@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireCandidate } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { getRoleDeck } from "@/lib/queries";
+import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
+import { Alert, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
+import { SwipeDeck } from "./swipe-deck";
+
+export const metadata: Metadata = { title: "Discover roles" };
+
+export default async function DiscoverPage() {
+  const { profileId } = await requireCandidate();
+  const [profile, deck] = await Promise.all([
+    db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } }),
+    getRoleDeck(profileId),
+  ]);
+
+  const cards = deck.map(({ role, score }) => ({
+    id: role.id,
+    title: role.title,
+    description: role.description,
+    company: {
+      name: role.company.name,
+      logoUrl: role.company.logoUrl,
+      description: role.company.description,
+      culture: role.company.culture,
+      benefits: role.company.benefits,
+      verified: role.company.verified,
+      industry: role.company.industry,
+      sizeLabel: role.company.sizeLabel,
+    },
+    location: role.location,
+    remotePref: role.remotePref,
+    seniority: role.seniority,
+    salaryMin: role.salaryMin,
+    salaryMax: role.salaryMax,
+    salaryCurrency: role.salaryCurrency,
+    vertical: role.vertical?.name ?? null,
+    mustHaves: role.requirements.filter((r) => r.mustHave).map((r) => r.skill.name),
+    niceToHaves: role.requirements.filter((r) => !r.mustHave).map((r) => r.skill.name),
+    score,
+  }));
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader
+        title="Discover roles"
+        description="Swipe right on the ones you want. Nothing is sent until both sides say yes."
+      />
+
+      {profile.strengthScore < MIN_STRENGTH_TO_MATCH ? (
+        <div className="mb-5">
+          <Alert tone="warn" title={`Your profile is ${profile.strengthScore}% complete`}>
+            You need {MIN_STRENGTH_TO_MATCH}% before you can express interest in a role.{" "}
+            <Link href="/candidate/profile" className="font-medium underline">
+              Finish your profile
+            </Link>
+            .
+          </Alert>
+        </div>
+      ) : null}
+
+      {cards.length === 0 ? (
+        <EmptyState
+          icon="✧"
+          title="You're all caught up"
+          description="No new roles match you right now. Broaden your preferences or add more skills and check back. New positions arrive daily."
+          action={<ButtonLink href="/candidate/profile">Edit your profile</ButtonLink>}
+        />
+      ) : (
+        <SwipeDeck cards={cards} canLike={profile.strengthScore >= MIN_STRENGTH_TO_MATCH} />
+      )}
+    </div>
+  );
+}
