@@ -270,6 +270,7 @@ export async function addCertification(formData: FormData) {
       name,
       issuer: String(formData.get("issuer") ?? ""),
       issuedAt: formData.get("issuedAt") ? new Date(String(formData.get("issuedAt"))) : null,
+      expiresAt: formData.get("expiresAt") ? new Date(String(formData.get("expiresAt"))) : null,
     },
   });
   await refreshStrength(profileId);
@@ -456,10 +457,9 @@ export async function undoMySwipe() {
 
 const MAX_UPLOAD_BYTES = 5_000_000;
 
-const ACCEPTED: Record<"CV" | "PHOTO" | "CERTIFICATE", string[]> = {
+const ACCEPTED: Record<"CV" | "PHOTO", string[]> = {
   CV: ["application/pdf"],
   PHOTO: ["image/jpeg", "image/png", "image/webp"],
-  CERTIFICATE: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
 };
 
 /**
@@ -474,7 +474,7 @@ const ACCEPTED: Record<"CV" | "PHOTO" | "CERTIFICATE", string[]> = {
 export async function uploadDocument(_: ActionState, formData: FormData): Promise<ActionState> {
   const { profileId, user } = await requireCandidate();
 
-  const kind = String(formData.get("kind") ?? "") as "CV" | "PHOTO" | "CERTIFICATE";
+  const kind = String(formData.get("kind") ?? "") as "CV" | "PHOTO";
   if (!(kind in ACCEPTED)) return { error: "Unknown document type" };
 
   const file = formData.get("file");
@@ -484,18 +484,13 @@ export async function uploadDocument(_: ActionState, formData: FormData): Promis
   if (!ACCEPTED[kind].includes(file.type))
     return {
       error:
-        kind === "PHOTO"
-          ? "Photos must be a JPEG, PNG or WebP."
-          : kind === "CV"
-            ? "Your CV must be a PDF."
-            : "Certificates must be a PDF or an image.",
+        kind === "PHOTO" ? "Photos must be a JPEG, PNG or WebP." : "Your CV must be a PDF.",
     };
 
   const data = Buffer.from(await file.arrayBuffer());
 
-  if (kind === "CV" || kind === "PHOTO") {
-    await db.candidateDocument.deleteMany({ where: { profileId, kind } });
-  }
+  // One of each: uploading replaces whatever was there.
+  await db.candidateDocument.deleteMany({ where: { profileId, kind } });
 
   await db.candidateDocument.create({
     data: { profileId, kind, fileName: file.name, mimeType: file.type, size: file.size, data },
@@ -509,7 +504,7 @@ export async function uploadDocument(_: ActionState, formData: FormData): Promis
     meta: { kind, size: file.size },
   });
   revalidatePath("/candidate/profile");
-  return { ok: kind === "CV" ? "CV attached." : kind === "PHOTO" ? "Photo updated." : "Certificate attached." };
+  return { ok: kind === "CV" ? "CV attached." : "Photo updated." };
 }
 
 export async function deleteDocument(formData: FormData) {

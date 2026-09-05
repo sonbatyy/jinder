@@ -6,6 +6,7 @@ import { Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/comp
 export type RepeaterField = {
   name: string;
   label: string;
+  hint?: string;
   type?: "text" | "date" | "number" | "url" | "textarea" | "checkbox" | "select";
   placeholder?: string;
   required?: boolean;
@@ -69,7 +70,7 @@ export function RepeaterSection({
                   {f.label}
                 </label>
               ) : (
-                <Field label={f.label} required={f.required}>
+                <Field label={f.label} required={f.required} hint={f.hint}>
                   {f.type === "textarea" ? (
                     <Textarea name={f.name} placeholder={f.placeholder} rows={3} />
                   ) : f.type === "select" ? (

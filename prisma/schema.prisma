@@ -145,11 +145,11 @@ enum ContactTopic {
 }
 
 /// What a stored file is. Kept in one table so access control lives in one
-/// place rather than being reimplemented per file type.
+/// place rather than being reimplemented per file type. Certifications are a
+/// typed list on the profile, not an upload, so there is no certificate kind.
 enum DocumentKind {
   CV
   PHOTO
-  CERTIFICATE
 }
 
 enum ConsentKind {

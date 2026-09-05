@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { clsx } from "clsx";
 import { uploadDocument, deleteDocument, type ActionState } from "../actions";
 import { Alert, Button, Card, CardHeader } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -28,12 +27,10 @@ function kb(bytes: number) {
 export function ProfileUploads({
   photo,
   cv,
-  certificates,
   fullName,
 }: {
   photo: StoredDoc | null;
   cv: StoredDoc | null;
-  certificates: StoredDoc[];
   fullName: string;
 }) {
   const [state, action, pending] = useActionState(uploadDocument, initial);
@@ -142,60 +139,6 @@ export function ProfileUploads({
           </form>
         </div>
 
-        {/* certificates */}
-        <div className="border-t border-border pt-6">
-          <p className="font-medium">Certificates and course records</p>
-          <p className="mt-0.5 text-sm text-muted">
-            PDFs or images of anything you have earned. Shared on a match, like your CV.
-          </p>
-
-          {certificates.length ? (
-            <ul className="mt-3 space-y-2">
-              {certificates.map((doc) => (
-                <li
-                  key={doc.id}
-                  className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2 p-3"
-                >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface text-[var(--tone-craft)]">
-                    <Icon name="verified" size={17} />
-                  </span>
-                  <a
-                    href={`/api/documents/${doc.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--brand-deep)] hover:underline"
-                  >
-                    {doc.fileName}
-                  </a>
-                  <span className="text-xs text-faint">{kb(doc.size)}</span>
-                  <form action={deleteDocument}>
-                    <input type="hidden" name="id" value={doc.id} />
-                    <button
-                      type="submit"
-                      className="rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
-                    >
-                      Remove
-                    </button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <form action={action} className={clsx("flex flex-wrap items-center gap-2", certificates.length ? "mt-3" : "mt-3")}>
-            <input type="hidden" name="kind" value="CERTIFICATE" />
-            <input
-              type="file"
-              name="file"
-              accept="application/pdf,image/jpeg,image/png,image/webp"
-              required
-              className="max-w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text"
-            />
-            <Button type="submit" size="sm" tone="neutral" disabled={pending}>
-              Attach certificate
-            </Button>
-          </form>
-        </div>
       </div>
     </Card>
   );

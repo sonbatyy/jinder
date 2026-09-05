@@ -135,28 +135,28 @@ export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
         </div>
 
         {profile.boosted && profile.roleLimit > 1 ? (
-          <Field
-            label="Extra roles"
-            hint="Boost only. Hold cmd or ctrl to pick more, on top of the one above."
-          >
-            <select
-              name="desiredRoles"
-              multiple
-              size={6}
-              defaultValue={profile.desiredRoles.slice(1)}
-              className="w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm"
-            >
-              {TITLE_GROUPS.map((g) => (
-                <optgroup key={g.group} label={g.group}>
-                  {g.titles.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: profile.roleLimit - 1 }).map((_, i) => (
+              <Field
+                key={i}
+                label={`Also looking for ${i + 2}`}
+                hint={i === 0 ? "Boost only. Leave blank if you do not want another." : undefined}
+              >
+                <Select name="desiredRoles" defaultValue={profile.desiredRoles[i + 1] ?? ""}>
+                  <option value="">None</option>
+                  {TITLE_GROUPS.map((g) => (
+                    <optgroup key={g.group} label={g.group}>
+                      {g.titles.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
-                </optgroup>
-              ))}
-            </select>
-          </Field>
+                </Select>
+              </Field>
+            ))}
+          </div>
         ) : null}
 
         <Button type="submit" disabled={pending}>

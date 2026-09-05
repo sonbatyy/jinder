@@ -5,7 +5,7 @@ import { candidateInclude, yearsOfExperience } from "@/lib/queries";
 import { computeStrength, MIN_STRENGTH_TO_MATCH, strengthBand } from "@/lib/profile-strength";
 import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
 import { desiredRoleLimit } from "@/lib/plans";
-import { Badge, Card, CardHeader, Meter, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Meter, PageHeader, Select } from "@/components/ui";
 import { ProfileForm } from "./profile-form";
 import { ProfileUploads } from "./uploads";
 import {
@@ -51,7 +51,6 @@ export default async function ProfilePage() {
   const docs = {
     photo: documents.filter((d) => d.kind === "PHOTO").map(shape)[0] ?? null,
     cv: documents.filter((d) => d.kind === "CV").map(shape)[0] ?? null,
-    certificates: documents.filter((d) => d.kind === "CERTIFICATE").map(shape),
   };
 
   const strength = computeStrength({
@@ -83,7 +82,6 @@ export default async function ProfilePage() {
           fullName={profile.fullName}
           photo={docs.photo}
           cv={docs.cv}
-          certificates={docs.certificates}
         />
 
         <ProfileForm
@@ -130,29 +128,28 @@ export default async function ProfilePage() {
               )}
             </div>
 
-            <form action={addSkill} className="flex flex-wrap gap-2">
-              <input
-                name="skill"
-                list="skill-vocabulary"
-                required
-                placeholder="Add a skill"
-                className="h-9 min-w-48 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
-              />
+            <form
+              action={addSkill}
+              className="grid gap-4 border-t border-border pt-5 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+            >
+              <Field label="Skill" required>
+                <Input name="skill" list="skill-vocabulary" required placeholder="Start typing" />
+              </Field>
               <datalist id="skill-vocabulary">
                 {SKILL_VOCABULARY.map((s) => (
                   <option key={s} value={s} />
                 ))}
               </datalist>
-              <select name="level" className="h-9 rounded-xl border border-border bg-surface px-2 text-sm">
-                {["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"].map((l) => (
-                  <option key={l} value={l}>
-                    {l.charAt(0) + l.slice(1).toLowerCase()}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" className="h-9 rounded-xl bg-brand px-4 text-sm font-medium text-[var(--brand-text)]">
-                Add
-              </button>
+              <Field label="How good you are">
+                <Select name="level" defaultValue="INTERMEDIATE">
+                  {["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"].map((l) => (
+                    <option key={l} value={l}>
+                      {l.charAt(0) + l.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Button type="submit">Add</Button>
             </form>
           </div>
         </Card>
@@ -204,17 +201,33 @@ export default async function ProfilePage() {
           description="Anything you have earned: a certification, a course, an accreditation."
           addAction={addCertification}
           removeAction={removeCertification}
-          items={profile.certifications.map((c) => ({
-            id: c.id,
-            primary: c.name,
-            secondary: c.issuer,
-            meta: c.issuedAt ? String(c.issuedAt.getFullYear()) : "",
-            body: "",
-          }))}
+          items={profile.certifications.map((c) => {
+            const expired = !!c.expiresAt && c.expiresAt < new Date();
+            return {
+              id: c.id,
+              primary: c.name,
+              secondary: c.issuer,
+              meta: [
+                c.issuedAt ? String(c.issuedAt.getFullYear()) : null,
+                c.expiresAt
+                  ? `${expired ? "expired" : "expires"} ${c.expiresAt.getFullYear()}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              body: "",
+            };
+          })}
           fields={[
             { name: "name", label: "What you earned", required: true, placeholder: "AWS Solutions Architect" },
             { name: "issuer", label: "Who issued it", placeholder: "Amazon Web Services" },
-            { name: "issuedAt", label: "Date", type: "date" },
+            { name: "issuedAt", label: "Date earned", type: "date" },
+            {
+              name: "expiresAt",
+              label: "Expires",
+              type: "date",
+              hint: "Optional. Leave blank if it does not expire.",
+            },
           ]}
         />
 
