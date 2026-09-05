@@ -6,6 +6,7 @@ import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
 import { JOB_TITLES, WORK_TYPES, WORK_TYPE_LABELS } from "@/lib/job-titles";
 import { SORT_MODES, type SortMode } from "@/lib/matching/ranking";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
+import { LocationInput } from "@/components/location-input";
 
 /**
  * One control bar for both modes.
@@ -161,7 +162,7 @@ export function BrowseFilters({
           </Field>
 
           <Field label="Location">
-            <Input name="location" defaultValue={initial.location ?? ""} placeholder="Paris" />
+            <LocationInput name="location" defaultValue={initial.location ?? ""} placeholder="Anywhere" />
           </Field>
 
           <Field label="Seniority">

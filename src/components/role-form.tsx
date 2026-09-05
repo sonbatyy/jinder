@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
 import { TITLE_GROUPS, WORK_TYPES, WORK_TYPE_LABELS } from "@/lib/job-titles";
+import { LocationInput } from "@/components/location-input";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import type { ActionState } from "@/app/company/actions";
 
@@ -121,7 +122,7 @@ export function RoleForm({
 
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Location">
-            <Input name="location" defaultValue={values.location} placeholder="Paris, France" />
+            <LocationInput name="location" defaultValue={values.location} />
           </Field>
           <Field label="Minimum years">
             <Input name="minYears" type="number" min={0} max={40} defaultValue={values.minYears} />

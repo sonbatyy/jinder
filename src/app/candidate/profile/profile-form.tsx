@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { saveProfile, type ActionState } from "../actions";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import { TITLE_GROUPS, WORK_TYPES, WORK_TYPE_LABELS } from "@/lib/job-titles";
+import { LocationInput } from "@/components/location-input";
 
 const initial: ActionState = {};
 
@@ -38,7 +39,7 @@ export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
             <Input name="fullName" defaultValue={profile.fullName} required />
           </Field>
           <Field label="Location" hint="City, country.">
-            <Input name="location" defaultValue={profile.location} placeholder="Paris, France" />
+            <LocationInput name="location" defaultValue={profile.location} />
           </Field>
         </div>
 
