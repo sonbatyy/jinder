@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { requireMembership, can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { PLANS } from "@/lib/plans";
-import { Alert, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { NoAccess } from "@/components/no-access";
+import { ROLE_LABELS } from "@/lib/permissions";
 import { CheckoutFlow } from "./checkout-flow";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -18,9 +20,11 @@ export default async function CheckoutPage({
 
   if (!can(ctx.role, "billing.manage")) {
     return (
-      <Alert tone="warn" title="Only an owner can change the plan">
-        Ask whoever owns this company account to make the change.
-      </Alert>
+      <NoAccess
+        title="Changing the plan is the owner's job"
+        role={ROLE_LABELS[ctx.role]}
+        body="Only the owner can move the company between plans or buy seats, because it is their card on the account. Ask them to make the change and it takes effect for everybody at once."
+      />
     );
   }
 
@@ -31,8 +35,8 @@ export default async function CheckoutPage({
     where: { companyId: ctx.company.id, active: true },
   });
 
-  // Onboarding arrives with the seat count it worked out from the invites, so
-  // the number is already right when the page opens.
+  // Onboarding arrives with the seat count for the plan it sent you here with,
+  // so the number is already right when the page opens.
   const waiting = await db.companyMember.count({
     where: { companyId: ctx.company.id, active: false, joinedAt: null },
   });

@@ -31,11 +31,14 @@ export function RoleForm({
   values,
   verticals,
   submitLabel,
+  openBlocked = false,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
   values: RoleFormValues;
   verticals: { id: string; name: string }[];
   submitLabel: string;
+  /** Every open slot on the plan is taken, so this role can only be a draft. */
+  openBlocked?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
 
@@ -68,9 +71,14 @@ export function RoleForm({
               ))}
             </Select>
           </Field>
-          <Field label="Status">
-            <Select name="status" defaultValue={values.status}>
-              <option value="OPEN">Open, receiving candidates</option>
+          <Field
+            label="Status"
+            hint={openBlocked ? "Every open slot on your plan is in use, so this can only be saved as a draft." : undefined}
+          >
+            <Select name="status" defaultValue={openBlocked ? "DRAFT" : values.status}>
+              <option value="OPEN" disabled={openBlocked}>
+                Open, receiving candidates
+              </option>
               <option value="DRAFT">Draft, not live</option>
               <option value="PAUSED">Paused</option>
               <option value="CLOSED">Closed</option>

@@ -1,52 +1,39 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type Dispatch, type SetStateAction } from "react";
 import { motion } from "motion/react";
 import { clsx } from "clsx";
 import { finishCompanyOnboarding } from "../actions";
 import { TITLE_GROUPS } from "@/lib/job-titles";
 import { PLANS } from "@/lib/plans";
-import { ROLE_BLURBS, ROLE_LABELS } from "@/lib/permissions";
 import { fitNote, monthlyTotal, planFits, recommendPlan } from "@/lib/onboarding";
-import { Alert, Badge, Button, Card, Input, Select } from "@/components/ui";
+import { Alert, Badge, Button, Card, Input } from "@/components/ui";
 
-type InviteRole = "HIRING_LEAD" | "HIRING_MANAGER" | "OBSERVER";
-type Invite = { email: string; name: string; role: InviteRole };
-
-const STEPS = ["Your team", "What you are hiring for", "Your plan"] as const;
-
-const blank = (): Invite => ({ email: "", name: "", role: "HIRING_MANAGER" });
+const STEPS = ["What you are hiring for", "Your plan"] as const;
 
 /**
- * Three questions, in the order they have consequences.
+ * Two questions, and only the ones that change the price.
  *
- * Who else needs an account and how many positions you are running are the two
- * things a plan is priced on, so both are asked before any price is shown. The
- * plan step then has real numbers to work with instead of asking you to guess
- * which tier you will grow into.
+ * Inviting people used to be the first question, which was backwards: a free
+ * account has one seat, so every invite made here had to sit and wait for a
+ * plan that had not been chosen yet. Seats are bought on the plan step and the
+ * team is invited straight after, when there is somewhere for them to land.
  */
 export function CompanyOnboardingFlow({ companyName }: { companyName: string }) {
   const [step, setStep] = useState(0);
-  const [invites, setInvites] = useState<Invite[]>([blank()]);
   const [jobs, setJobs] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  const filled = invites.filter((i) => i.email.trim());
-  const seats = 1 + filled.length;
   const roleCount = Math.max(1, jobs.length);
-  const recommended = useMemo(() => recommendPlan(seats, roleCount), [seats, roleCount]);
+  const recommended = useMemo(() => recommendPlan(1, roleCount), [roleCount]);
 
   const submit = (plan: (typeof PLANS)[number]["id"]) => {
     setError(null);
     startTransition(async () => {
-      const result = await finishCompanyOnboarding({
-        invites: filled.map((i) => ({ ...i, email: i.email.trim(), name: i.name.trim() })),
-        jobs,
-        plan,
-      });
+      const result = await finishCompanyOnboarding({ jobs, plan });
       if (!result.ok) setError(result.error);
       else router.push(result.next);
     });
@@ -70,35 +57,15 @@ export function CompanyOnboardingFlow({ companyName }: { companyName: string }) 
         animate={{ y: 0 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
       >
-        {step === 0 ? (
-          <TeamStep
-            invites={invites}
-            setInvites={setInvites}
-            onNext={() => setStep(1)}
-            onSkip={() => {
-              setInvites([blank()]);
-              setStep(1);
-            }}
-          />
-        ) : null}
+        {step === 0 ? <JobsStep jobs={jobs} setJobs={setJobs} onNext={() => setStep(1)} /> : null}
 
         {step === 1 ? (
-          <JobsStep
-            jobs={jobs}
-            setJobs={setJobs}
-            onBack={() => setStep(0)}
-            onNext={() => setStep(2)}
-          />
-        ) : null}
-
-        {step === 2 ? (
           <PlanStep
             companyName={companyName}
-            seats={seats}
             jobs={jobs}
             recommended={recommended.id}
             pending={pending}
-            onBack={() => setStep(1)}
+            onBack={() => setStep(0)}
             onChoose={submit}
           />
         ) : null}
@@ -109,118 +76,14 @@ export function CompanyOnboardingFlow({ companyName }: { companyName: string }) 
 
 // ------------------------------------------------------------------ step one
 
-function TeamStep({
-  invites,
-  setInvites,
-  onNext,
-  onSkip,
-}: {
-  invites: Invite[];
-  setInvites: (next: Invite[]) => void;
-  onNext: () => void;
-  onSkip: () => void;
-}) {
-  const patch = (index: number, part: Partial<Invite>) =>
-    setInvites(invites.map((row, i) => (i === index ? { ...row, ...part } : row)));
-
-  const filled = invites.filter((i) => i.email.trim());
-  const valid = filled.every((i) => /.+@.+\..+/.test(i.email.trim()));
-
-  return (
-    <Card className="overflow-hidden">
-      <header className="border-b border-border bg-brand-soft px-5 py-5 sm:px-7">
-        <h2 className="text-lg font-semibold tracking-tight">Who else is hiring with you?</h2>
-        <p className="mt-1 text-sm text-muted">
-          Add them now and they are waiting when you pick a plan. Nobody is charged for a seat until
-          you choose one, and you can skip this and add people whenever you like.
-        </p>
-      </header>
-
-      <div className="space-y-4 p-5 sm:p-7">
-        {invites.map((invite, i) => (
-          <div key={i} className="grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end">
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium">Work email</span>
-              <Input
-                type="email"
-                value={invite.email}
-                onChange={(e) => patch(i, { email: e.target.value })}
-                placeholder="colleague@company.com"
-                autoComplete="off"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium">Name</span>
-              <Input
-                value={invite.name}
-                onChange={(e) => patch(i, { name: e.target.value })}
-                placeholder="Optional"
-                autoComplete="off"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium">Access</span>
-              <Select
-                value={invite.role}
-                onChange={(e) => patch(i, { role: e.target.value as InviteRole })}
-              >
-                {(["HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"] as const).map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <button
-              type="button"
-              onClick={() => setInvites(invites.length === 1 ? [blank()] : invites.filter((_, j) => j !== i))}
-              className="h-11 rounded-xl px-3 text-sm text-muted hover:bg-surface-2 hover:text-text"
-            >
-              Remove
-            </button>
-          </div>
-        ))}
-
-        <div className="rounded-xl bg-surface-2 p-4 text-xs leading-relaxed text-muted">
-          {(["HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"] as const).map((r) => (
-            <p key={r}>
-              <span className="font-semibold text-text">{ROLE_LABELS[r]}:</span> {ROLE_BLURBS[r]}
-            </p>
-          ))}
-          <p className="mt-2">
-            You are the owner, so only you can change these later. Nobody picks their own access.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Button type="button" tone="neutral" size="sm" onClick={() => setInvites([...invites, blank()])}>
-            Add another
-          </Button>
-          <div className="ml-auto flex flex-wrap gap-3">
-            <Button type="button" tone="ghost" onClick={onSkip}>
-              Skip for now
-            </Button>
-            <Button type="button" onClick={onNext} disabled={!valid}>
-              {filled.length ? `Continue with ${filled.length}` : "Continue"}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-// ------------------------------------------------------------------ step two
-
 function JobsStep({
   jobs,
   setJobs,
-  onBack,
   onNext,
 }: {
   jobs: string[];
-  setJobs: (next: string[]) => void;
-  onBack: () => void;
+  /** The setter itself, so two quick clicks both land. */
+  setJobs: Dispatch<SetStateAction<string[]>>;
   onNext: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -231,8 +94,12 @@ function JobsStep({
     titles: needle ? g.titles.filter((t) => t.toLowerCase().includes(needle)) : g.titles,
   })).filter((g) => g.titles.length);
 
+  // Functional update, not a new array built from the render's copy: clicking
+  // three chips before React re-renders otherwise keeps only the last one.
   const toggle = (title: string) =>
-    setJobs(jobs.includes(title) ? jobs.filter((t) => t !== title) : [...jobs, title]);
+    setJobs((current) =>
+      current.includes(title) ? current.filter((t) => t !== title) : [...current, title],
+    );
 
   return (
     <Card className="overflow-hidden">
@@ -304,9 +171,6 @@ function JobsStep({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
-          <Button type="button" tone="ghost" onClick={onBack}>
-            Back
-          </Button>
           <div className="ml-auto flex flex-wrap gap-3">
             <Button type="button" tone="ghost" onClick={onNext}>
               Skip for now
@@ -321,11 +185,10 @@ function JobsStep({
   );
 }
 
-// ---------------------------------------------------------------- step three
+// ------------------------------------------------------------------ step two
 
 function PlanStep({
   companyName,
-  seats,
   jobs,
   recommended,
   pending,
@@ -333,7 +196,6 @@ function PlanStep({
   onChoose,
 }: {
   companyName: string;
-  seats: number;
   jobs: string[];
   recommended: string;
   pending: boolean;
@@ -341,6 +203,8 @@ function PlanStep({
   onChoose: (plan: (typeof PLANS)[number]["id"]) => void;
 }) {
   const roleCount = Math.max(1, jobs.length);
+  const [picked, setPicked] = useState<string>(recommended);
+  const chosen = PLANS.find((p) => p.id === picked) ?? PLANS[0];
 
   return (
     <div className="space-y-5">
@@ -348,77 +212,115 @@ function PlanStep({
         <h2 className="text-lg font-semibold tracking-tight">What {companyName} asked for</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl bg-surface-2 p-4">
-            <p className="text-sm text-muted">Seats</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{seats}</p>
-            <p className="mt-1 text-xs text-faint">You, plus {seats - 1} invited.</p>
-          </div>
-          <div className="rounded-xl bg-surface-2 p-4">
             <p className="text-sm text-muted">Positions</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">{jobs.length}</p>
             <p className="mt-1 text-xs text-faint">
               {jobs.length ? jobs.slice(0, 3).join(", ") : "None picked yet, so one is assumed."}
             </p>
           </div>
+          <div className="rounded-xl bg-surface-2 p-4">
+            <p className="text-sm text-muted">Seats</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">
+              {chosen.includedSeats}
+            </p>
+            <p className="mt-1 text-xs text-faint">
+              Included in {chosen.name}. Invite your team straight after this.
+            </p>
+          </div>
         </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/*
+        The whole card is the control, not the button inside it. Hover lifts
+        any of them, clicking one picks it, and a single button underneath does
+        the thing, so there is one action on the step rather than four.
+      */}
+      <div
+        role="radiogroup"
+        aria-label="Choose a plan"
+        className="grid gap-4 lg:grid-cols-2"
+      >
         {PLANS.map((plan) => {
-          const fits = planFits(plan, seats, roleCount);
-          const isRecommended = plan.id === recommended;
+          const fits = planFits(plan, 1, roleCount);
+          const isPicked = plan.id === picked;
           return (
-            <Card
+            <div
               key={plan.id}
+              role="radio"
+              tabIndex={0}
+              aria-checked={isPicked}
+              onClick={() => setPicked(plan.id)}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") {
+                  e.preventDefault();
+                  setPicked(plan.id);
+                }
+              }}
               className={clsx(
-                "flex flex-col p-5 transition-shadow",
-                isRecommended ? "ring-2 ring-[var(--accent)]" : "",
-                !fits ? "opacity-70" : "",
+                "flex cursor-pointer flex-col rounded-2xl border bg-surface p-5 text-left",
+                "transition-[transform,box-shadow,border-color] duration-200 ease-out",
+                "hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-[var(--shadow-pop)]",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]",
+                isPicked
+                  ? "border-[var(--accent)] shadow-[var(--shadow-pop)] ring-2 ring-[var(--accent)]"
+                  : "border-border",
               )}
             >
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden
+                  className={clsx(
+                    "mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                    isPicked ? "border-[var(--accent)] bg-accent" : "border-[var(--border-strong)]",
+                  )}
+                >
+                  {isPicked ? <span className="size-1.5 rounded-full bg-white" /> : null}
+                </span>
+
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold">{plan.name}</h3>
-                    {isRecommended ? <Badge tone="accent">Fits what you asked for</Badge> : null}
+                    {plan.id === recommended ? (
+                      <Badge tone="accent">Fits what you asked for</Badge>
+                    ) : null}
                     {!fits ? <Badge tone="warn">Too small</Badge> : null}
                   </div>
                   <p className="mt-0.5 text-sm text-muted">{plan.tagline}</p>
                 </div>
+
                 <p className="shrink-0 text-right">
                   <span className="text-2xl font-semibold tabular-nums">
-                    €{monthlyTotal(plan, seats)}
+                    €{monthlyTotal(plan, plan.includedSeats)}
                   </span>
                   <span className="block text-xs text-faint">per month</span>
                 </p>
               </div>
 
-              <p className="mt-3 text-sm text-muted">{fitNote(plan, seats, roleCount)}</p>
+              <p className="mt-3 text-sm text-muted">{fitNote(plan, 1, roleCount)}</p>
 
               <ul className="mt-3 space-y-1 text-sm text-muted">
                 {plan.features.map((f) => (
                   <li key={f}>{f}</li>
                 ))}
               </ul>
-
-              <div className="mt-auto pt-4">
-                <Button
-                  type="button"
-                  tone={isRecommended ? "brand" : "neutral"}
-                  className="w-full"
-                  disabled={pending}
-                  onClick={() => onChoose(plan.id)}
-                >
-                  {pending
-                    ? "Setting up…"
-                    : plan.id === "FREE"
-                      ? "Start free"
-                      : `Choose ${plan.name}`}
-                </Button>
-              </div>
-            </Card>
+            </div>
           );
         })}
       </div>
+
+      <Button
+        type="button"
+        size="lg"
+        className="w-full"
+        disabled={pending}
+        onClick={() => onChoose(chosen.id)}
+      >
+        {pending
+          ? "Setting up…"
+          : chosen.id === "FREE"
+            ? "Start free"
+            : `Continue with ${chosen.name}, €${chosen.priceMonthly} a month`}
+      </Button>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" tone="ghost" onClick={onBack} disabled={pending}>
@@ -426,7 +328,7 @@ function PlanStep({
         </Button>
         <p className="text-xs text-faint">
           Free never expires and needs no card. Anything paid opens a checkout you can cancel out of,
-          and your invites and positions are saved either way.
+          and the positions you picked are saved either way.
         </p>
       </div>
     </div>

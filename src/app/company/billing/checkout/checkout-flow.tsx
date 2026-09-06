@@ -284,10 +284,22 @@ export function CheckoutFlow({
                 {new Date(receipt.periodEnd).toLocaleDateString()}. An invoice has been added to
                 your billing page and {plan.monthlyCredits} credits were added to your balance.
               </p>
+              {/*
+                Inviting people belongs here rather than during signup: this is
+                the first moment there are seats to put them in.
+              */}
+              <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-muted">
+                {seats - 1 > 0
+                  ? `You have ${seats - 1} spare seat${seats - 1 === 1 ? "" : "s"}. Bring the people who are hiring with you in now, and they can start working the queue today.`
+                  : "Add a seat any time somebody else needs to work the queue with you."}
+              </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <Button onClick={() => router.push("/company/billing")}>Back to billing</Button>
-                <Button tone="neutral" onClick={() => router.push("/company/roles/new")}>
-                  Create a role
+                <Button onClick={() => router.push("/company/team")}>Invite your team</Button>
+                <Button tone="neutral" onClick={() => router.push("/company/roles")}>
+                  Open a role
+                </Button>
+                <Button tone="ghost" onClick={() => router.push("/company/billing")}>
+                  Back to billing
                 </Button>
               </div>
             </Card>

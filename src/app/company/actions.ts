@@ -11,7 +11,8 @@ import { recordSwipe, undoLastSwipe } from "@/lib/swipe";
 import { slugifySkill } from "@/lib/cv/vocabulary";
 import { randomBytes } from "node:crypto";
 import { PLANS } from "@/lib/plans";
-import type { CompanyRole, PipelineStage, RemotePref, Seniority } from "@prisma/client";
+import { roleAllowance } from "@/lib/role-limits";
+import type { BillingPlan, CompanyRole, PipelineStage, RemotePref, Seniority } from "@prisma/client";
 
 export type ActionState = { error?: string; ok?: string };
 
@@ -245,6 +246,13 @@ export async function createRole(_: ActionState, formData: FormData): Promise<Ac
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
 
+  // The plan caps how many positions run at once. Drafts are always allowed,
+  // so this never stops you writing the role down, only opening it.
+  if (d.status === "OPEN") {
+    const allowance = await currentRoleAllowance(ctx.company.id, ctx.company.plan);
+    if (allowance.atLimit) return { error: allowance.reason };
+  }
+
   const role = await db.role.create({
     data: {
       companyId: ctx.company.id,
@@ -282,6 +290,12 @@ export async function updateRole(roleId: string, _: ActionState, formData: FormD
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
 
+  // Reopening counts against the plan the same way creating does.
+  if (d.status === "OPEN" && ctx.jobRole.status !== "OPEN") {
+    const allowance = await currentRoleAllowance(ctx.company.id, ctx.company.plan);
+    if (allowance.atLimit) return { error: allowance.reason };
+  }
+
   await db.role.update({
     where: { id: roleId },
     data: {
@@ -311,6 +325,14 @@ export async function updateRole(roleId: string, _: ActionState, formData: FormD
   });
   revalidatePath(`/company/roles/${roleId}`);
   return { ok: "Role saved." };
+}
+
+/** Open roles against the plan cap, counted the same way everywhere. */
+async function currentRoleAllowance(companyId: string, plan: BillingPlan) {
+  const open = await db.role.count({
+    where: { companyId, kind: "ROLE", status: "OPEN" },
+  });
+  return roleAllowance(plan, open);
 }
 
 // ------------------------------------------------------------ queue actions
@@ -607,16 +629,6 @@ export async function addSavedToRole(candidateId: string, roleId: string) {
 // ------------------------------------------------------------ onboarding
 
 const onboardingSchema = z.object({
-  invites: z
-    .array(
-      z.object({
-        email: z.string().trim().toLowerCase().email("One of the invites has an invalid email"),
-        name: z.string().trim().max(80).default(""),
-        role: z.enum(["HIRING_LEAD", "HIRING_MANAGER", "OBSERVER"]),
-      }),
-    )
-    .max(20, "Twenty invites is plenty to start with")
-    .default([]),
   jobs: z
     .array(z.string().trim().min(2).max(80))
     .max(20, "Twenty positions is plenty to start with")
@@ -625,58 +637,21 @@ const onboardingSchema = z.object({
 });
 
 /**
- * Everything a new company answered, written in one go.
+ * What a new company answered, written in one go.
  *
- * Invites are collected before a plan is chosen, so an invite that has no seat
- * yet is stored as a member with no seat rather than thrown away: active false
- * with joinedAt null, which the team page reads as waiting for a seat. Buying
- * seats later lets them in without anybody retyping an address.
+ * Positions become draft role accounts. A draft costs nothing and counts
+ * against nothing, so a free account can plan five hires and open them one at
+ * a time as slots come free.
  *
- * Positions become draft role accounts. Draft costs nothing and counts against
- * nothing, so a free account can plan five hires and open them one at a time.
+ * Nobody is invited here. A free account has one seat, so an invite made
+ * before a plan exists could only sit and wait. Seats are bought on the plan
+ * step, and the team is invited straight after, when there is room for them.
  */
 export async function finishCompanyOnboarding(input: unknown) {
   const ctx = await requirePermission("billing.manage");
   const parsed = onboardingSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: parsed.error.issues[0].message };
-  const { invites, jobs, plan } = parsed.data;
-
-  const seen = new Set<string>();
-  let invited = 0;
-  for (const invite of invites) {
-    if (seen.has(invite.email)) continue;
-    seen.add(invite.email);
-
-    const existing = await db.user.findUnique({ where: { email: invite.email } });
-    if (existing) {
-      const already = await db.companyMember.findFirst({
-        where: { companyId: ctx.company.id, userId: existing.id },
-      });
-      if (already) continue;
-    }
-
-    const user =
-      existing ??
-      (await db.user.create({
-        data: {
-          email: invite.email,
-          passwordHash: await hashPassword(randomBytes(12).toString("base64url")),
-          type: "COMPANY",
-        },
-      }));
-
-    await db.companyMember.create({
-      data: {
-        companyId: ctx.company.id,
-        userId: user.id,
-        role: invite.role as CompanyRole,
-        title: invite.name,
-        active: false,
-        joinedAt: null,
-      },
-    });
-    invited += 1;
-  }
+  const { jobs, plan } = parsed.data;
 
   let created = 0;
   for (const title of jobs) {
@@ -697,24 +672,21 @@ export async function finishCompanyOnboarding(input: unknown) {
     action: "company.onboarded",
     entityType: "Company",
     entityId: ctx.company.id,
-    meta: { invited, created, plan },
+    meta: { created, plan },
   });
 
-  // Free needs no checkout, so the account is ready as soon as this returns.
-  // Anything paid goes through the same checkout the billing page uses.
-  if (plan === "FREE") {
-    await claimWaitingSeats(ctx.company.id);
-    revalidatePath("/company/team");
-    revalidatePath("/company/roles");
-    return { ok: true as const, invited, created, next: "/company/browse" };
-  }
+  revalidatePath("/company/roles");
 
-  const seats = Math.max(1 + invited, PLANS.find((p) => p.id === plan)?.includedSeats ?? 1);
+  // Free needs no checkout, so the account is ready as soon as this returns.
+  // Anything paid goes through the same checkout the billing page uses, and
+  // that is where inviting the team is offered.
+  if (plan === "FREE") return { ok: true as const, created, next: "/company/roles" };
+
+  const seats = PLANS.find((p) => p.id === plan)?.includedSeats ?? 1;
   return {
     ok: true as const,
-    invited,
     created,
-    next: `/company/billing/checkout?plan=${plan}&seats=${seats}`,
+    next: `/company/billing/checkout?plan=${plan}&seats=${seats}&from=onboarding`,
   };
 }
 

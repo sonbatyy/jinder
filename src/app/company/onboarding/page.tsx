@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Set up your company" };
 export default async function CompanyOnboardingPage() {
   const ctx = await requireMembership();
 
-  // Only the owner sets the account up, because two of the three questions
-  // spend money. Anybody invited later lands straight in the product.
+  // Only the owner sets the account up, because the second question spends
+  // money. Anybody invited later lands straight in the product.
   if (ctx.role !== "OWNER") redirect("/company/browse");
 
   const company = await db.company.findUniqueOrThrow({
@@ -23,7 +23,7 @@ export default async function CompanyOnboardingPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
         title={`Welcome to jinder, ${company.name}`}
-        description="Three questions and you are in. You can change every answer afterwards."
+        description="Two questions and you are in. You can change either answer afterwards."
       />
       <CompanyOnboardingFlow companyName={company.name} />
     </div>

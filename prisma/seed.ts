@@ -829,6 +829,11 @@ Seed complete.
                  (all @example.com)
     Company      recruiter@northwind.com (Hiring manager), viewer@northwind.com (Observer)
     Platform     admin@jinder.app
+
+  For one login per kind of person (owner, hiring lead, hiring manager,
+  observer, a free plan owner and a candidate), run:
+
+    npm run db:accounts
 `);
 }
 

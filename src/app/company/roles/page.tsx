@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireMembership, can } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
+import { roleAllowance } from "@/lib/role-limits";
+import { Alert, Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Roles" };
 
@@ -17,19 +18,44 @@ export default async function RolesPage() {
     orderBy: [{ kind: "asc" }, { createdAt: "desc" }],
   });
 
+  const allowance = roleAllowance(
+    ctx.company.plan,
+    roles.filter((r) => r.kind === "ROLE" && r.status === "OPEN").length,
+  );
+  const canCreate = can(ctx.role, "role.create");
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Role accounts"
         description="Each one is its own candidate list. The browse account has no requirements and sees everyone eligible."
         action={
-          can(ctx.role, "role.create") ? (
-            <ButtonLink href="/company/roles/new" size="sm">
-              New role account
+          canCreate ? (
+            <ButtonLink
+              href="/company/roles/new"
+              size="sm"
+              tone={allowance.atLimit ? "neutral" : "brand"}
+            >
+              {allowance.atLimit ? "New role, as a draft" : "New role account"}
             </ButtonLink>
           ) : null
         }
       />
+
+      {canCreate ? (
+        allowance.atLimit ? (
+          <Alert tone="warn" title={`${allowance.open} of ${allowance.limit} open roles used`}>
+            {allowance.plan.name} runs {allowance.limit} position
+            {allowance.limit === 1 ? "" : "s"} at a time. Close or pause one to free the slot, or{" "}
+            <Link href="/company/billing" className="font-medium underline">
+              move up a plan
+            </Link>{" "}
+            to run more at once. Drafts do not count, so you can still write the next one down.
+          </Alert>
+        ) : (
+          <p className="text-sm text-muted">{allowance.reason}</p>
+        )
+      ) : null}
 
       {roles.length === 0 ? (
         <EmptyState title="No roles yet" description="Create your first role account to start receiving candidates." />

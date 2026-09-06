@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { HIRING_STEPS, stageFor, stepOf } from "./hiring-steps";
 import { PLANS } from "./plans";
 import { fitNote, monthlyTotal, planFits, recommendPlan } from "./onboarding";
+import { roleAllowance } from "./role-limits";
 
 test("every old six stage value still maps to one of the three steps", () => {
   const stages = ["NEW", "REVIEWING", "CHATTING", "INTERVIEW", "OFFER", "CLOSED"] as const;
@@ -53,4 +54,21 @@ test("extra seats are added to the monthly price", () => {
 test("the fit note says which limit was passed", () => {
   assert.match(fitNote(PLANS[0], 3, 1), /seat/i);
   assert.match(fitNote(PLANS[0], 1, 3), /role/i);
+});
+
+test("free runs one open role, and the second is refused", () => {
+  assert.equal(roleAllowance("FREE", 0).atLimit, false);
+  assert.equal(roleAllowance("FREE", 1).atLimit, true);
+  assert.match(roleAllowance("FREE", 1).reason, /draft/i);
+});
+
+test("the allowance counts open roles against the plan, not drafts", () => {
+  assert.equal(roleAllowance("STARTER", 1).remaining, 1);
+  assert.equal(roleAllowance("STARTER", 2).atLimit, true);
+  assert.equal(roleAllowance("GROWTH", 5).atLimit, false);
+});
+
+test("scale has no cap, so it is never at the limit", () => {
+  assert.equal(roleAllowance("SCALE", 200).atLimit, false);
+  assert.equal(roleAllowance("SCALE", 200).remaining, Infinity);
 });

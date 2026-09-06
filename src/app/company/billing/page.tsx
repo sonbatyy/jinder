@@ -6,16 +6,23 @@ import { PLANS, planById } from "@/lib/plans";
 import { changeSeats } from "../actions";
 import { Alert, Badge, ButtonLink, Card, CardHeader, PageHeader } from "@/components/ui";
 import { CompanySubnav } from "@/components/company-subnav";
+import { NoAccess } from "@/components/no-access";
+import { ROLE_LABELS } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Billing & seats" };
 
 export default async function BillingPage() {
   const ctx = await requireMembership();
+
+  // A page you cannot see is still one of your pages: it keeps the nav, the
+  // title and a way onward, rather than dropping you on a bare notice.
   if (!can(ctx.role, "billing.view"))
     return (
-      <Alert tone="warn" title="Not your area">
-        Only the owner and hiring leads can see billing.
-      </Alert>
+      <NoAccess
+        title="Billing is not part of your access"
+        role={ROLE_LABELS[ctx.role]}
+        body="Only the owner and hiring leads can see what the company pays and change seats. Everything you do need is on the pages beside this one."
+      />
     );
 
   const [subscription, invoices, seatsUsed] = await Promise.all([

@@ -18,7 +18,8 @@ npm install
 npm run db:up      # Postgres 16 in Docker on 5433
 npm run db:migrate # apply the schema
 npm run db:seed    # demo company, 8 candidates, 5 roles, a live match
-npm run dev        # http://localhost:3000
+npm run db:accounts # one login per role: owner, lead, manager, observer, candidate
+npm run dev        # http://localhost:3002
 ```
 
 Requires Node 20 or newer, and Docker. No API keys: every external service is stubbed
@@ -31,30 +32,29 @@ npm run typecheck  # tsc --noEmit
 
 ### Demo accounts
 
-Two accounts, one on each side of the market:
+```bash
+npm run db:accounts   # one login per kind of person, safe to re-run
+```
 
-| Sign in as | Password | Who |
+Every one of these signs in with the password `admin`:
+
+| Sign in as | Who | What it is for |
 | --- | --- | --- |
-| `admin1` | `admin` | The recruiter. Owner of Northwind, so full access including billing and seats. |
-| `admin2` | `admin` | The candidate. Amina Haddad, boosted, already matched with a live conversation. |
+| `owner` | Owner of Northwind, on Growth | Billing, seats, the team, everything |
+| `lead` | Hiring lead at Northwind | Everything except billing |
+| `manager` | Hiring manager at Northwind | Works roles and candidates, cannot touch the team |
+| `observer` | Observer at Northwind | Can look, cannot act. Open billing to see a denied page |
+| `freeowner` | Owner of Harbour Lane, on Free | One open role and one seat, so the plan caps are visible |
+| `candidate` | Noor Bakri, frontend engineer | A candidate who is actively looking |
+| `admin1` | Jordan Reyes, owner of Northwind | The original recruiter login |
+| `admin2` | Amina Haddad, boosted | The original candidate login, already matched with a live chat |
 
-Login accepts a username or an email. Signup still requires a real email address.
+Login accepts a username or an email. Signup still requires a real email address,
+and a password that clears the policy in `src/lib/password.ts`.
 
-Everything else in the seed is the supporting cast: the pool a recruiter
-browses and the roles a candidate swipes on. They are still sign in able on
-`password123` if you need to check a specific tier:
-`recruiter@northwind.com` (Recruiter), `viewer@northwind.com` (Viewer, read
-only), `admin@jinder.app` (platform admin), and seven more candidates at
-`@example.com`.
-
---- | --- |
-| `amina@example.com` | Candidate, boosted, already matched with a live conversation |
-| `wei@example.com` | Candidate in **confidential mode** |
-| `kofi@example.com`, `tomas@example.com`, `sofia@example.com`, `marcus@example.com`, `priya@example.com`, `lea@example.com` | More candidates across seniorities and stacks |
-| `owner@northwind.com` | Company **Owner**, billing, seats, everything |
-| `recruiter@northwind.com` | **Recruiter**, works queues, cannot touch the team |
-| `viewer@northwind.com` | **Viewer**, read only, cannot swipe, message, or see notes |
-| `admin@jinder.app` | Platform admin, verification, reports, contact inbox |
+The rest of the seed is the supporting cast, still on `password123`: seven more
+candidates at `@example.com`, `recruiter@northwind.com`,
+`viewer@northwind.com`, and `admin@jinder.app` for the platform admin.
 
 ---
 
