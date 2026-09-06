@@ -38,7 +38,6 @@ const companySchema = z.object({
     .trim()
     .min(80, "Tell candidates what you do, in at least a couple of sentences"),
   culture: z.string().trim().max(2000).default(""),
-  benefits: z.string().trim().default(""),
 });
 
 export async function saveCompany(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -56,7 +55,7 @@ export async function saveCompany(_: ActionState, formData: FormData): Promise<A
       sizeLabel: d.sizeLabel,
       description: d.description,
       culture: d.culture,
-      benefits: d.benefits.split(",").map((b) => b.trim()).filter(Boolean),
+      benefits: listOf(formData, "benefits"),
     },
   });
 
@@ -254,14 +253,25 @@ const roleSchema = z.object({
   salaryMax: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
   salaryCurrency: z.string().trim().min(3).max(3).default("EUR"),
   verticalId: z.string().optional(),
-  languages: z.string().trim().default(""),
-  mustHaves: z
-    .string()
-    .trim()
-    .min(1, "Add at least one must have skill, otherwise the queue cannot rank anyone"),
-  niceToHaves: z.string().trim().default(""),
   status: z.enum(["DRAFT", "OPEN", "PAUSED", "CLOSED"]).default("OPEN"),
 });
+
+/**
+ * The list fields post one value per entry rather than one comma separated
+ * string, so a skill is whatever was picked and never whatever survived a
+ * split. Object.fromEntries keeps only the last of a repeated field, which is
+ * why these are read straight off the FormData instead.
+ */
+function listOf(formData: FormData, name: string) {
+  return [
+    ...new Set(
+      formData
+        .getAll(name)
+        .map((v) => String(v).trim())
+        .filter(Boolean),
+    ),
+  ];
+}
 
 async function syncRequirements(roleId: string, mustHaves: string[], niceToHaves: string[]) {
   await db.roleRequirement.deleteMany({ where: { roleId } });
@@ -285,13 +295,17 @@ async function syncRequirements(roleId: string, mustHaves: string[], niceToHaves
   }
 }
 
-const csv = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
-
 export async function createRole(_: ActionState, formData: FormData): Promise<ActionState> {
   const ctx = await requirePermission("role.create");
   const parsed = roleSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
+
+  const mustHaves = listOf(formData, "mustHaves");
+  const niceToHaves = listOf(formData, "niceToHaves");
+  const languages = listOf(formData, "languages");
+  if (mustHaves.length === 0)
+    return { error: "Add at least one must have skill, otherwise the queue cannot rank anyone" };
 
   // The plan caps how many positions run at once. Drafts are always allowed,
   // so this never stops you writing the role down, only opening it.
@@ -314,12 +328,12 @@ export async function createRole(_: ActionState, formData: FormData): Promise<Ac
       salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
       salaryCurrency: d.salaryCurrency,
       verticalId: d.verticalId || null,
-      languages: csv(d.languages),
+      languages,
       status: d.status,
     },
   });
 
-  await syncRequirements(role.id, csv(d.mustHaves), csv(d.niceToHaves));
+  await syncRequirements(role.id, mustHaves, niceToHaves);
   await audit({
     actorId: ctx.user.id,
     companyId: ctx.company.id,
@@ -336,6 +350,12 @@ export async function updateRole(roleId: string, _: ActionState, formData: FormD
   const parsed = roleSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
+
+  const mustHaves = listOf(formData, "mustHaves");
+  const niceToHaves = listOf(formData, "niceToHaves");
+  const languages = listOf(formData, "languages");
+  if (mustHaves.length === 0)
+    return { error: "Add at least one must have skill, otherwise the queue cannot rank anyone" };
 
   // Reopening counts against the plan the same way creating does.
   if (d.status === "OPEN" && ctx.jobRole.status !== "OPEN") {
@@ -357,12 +377,12 @@ export async function updateRole(roleId: string, _: ActionState, formData: FormD
       salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
       salaryCurrency: d.salaryCurrency,
       verticalId: d.verticalId || null,
-      languages: csv(d.languages),
+      languages,
       status: d.status,
     },
   });
 
-  await syncRequirements(roleId, csv(d.mustHaves), csv(d.niceToHaves));
+  await syncRequirements(roleId, mustHaves, niceToHaves);
   await audit({
     actorId: ctx.user.id,
     companyId: ctx.company.id,

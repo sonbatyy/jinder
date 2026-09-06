@@ -19,7 +19,7 @@ export default async function NewRolePage() {
   const allowance = roleAllowance(ctx.company.plan, open);
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       <BackLink href="/company/roles" label="All jobs" />
       <PageHeader
         title="New role account"

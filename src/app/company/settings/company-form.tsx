@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { saveCompany, uploadCompanyLogo, type ActionState } from "../actions";
 import { Alert, Button, Card, CardHeader, Field, Input, Textarea } from "@/components/ui";
+import { MultiPicker } from "@/components/multi-picker";
+import { searchBenefits } from "@/lib/benefits";
 
 const initial: ActionState = {};
 
@@ -107,11 +109,12 @@ export function CompanyForm({
             <Textarea name="culture" defaultValue={company.culture} rows={4} />
           </Field>
 
-          <Field label="Benefits" hint="Comma separated.">
-            <Input
+          <Field label="Benefits" hint="One at a time. They appear as chips on your job cards.">
+            <MultiPicker
               name="benefits"
-              defaultValue={company.benefits.join(", ")}
-              placeholder="4-day week, Learning budget, Full remote"
+              search={searchBenefits}
+              defaultValues={company.benefits}
+              placeholder="Four day week"
             />
           </Field>
 

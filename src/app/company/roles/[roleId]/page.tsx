@@ -31,7 +31,7 @@ export default async function EditRolePage({ params }: { params: Promise<{ roleI
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-5xl space-y-5">
       <BackLink href="/company/roles" label="All jobs" />
       <PageHeader
         title={`Edit ${role.title}`}
