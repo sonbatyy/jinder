@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { updateRole, type ActionState } from "../../actions";
 import { Alert, PageHeader } from "@/components/ui";
 import { RoleForm } from "@/components/role-form";
+import { BackLink } from "@/components/back-link";
+import { DeleteRole } from "./delete-role";
 import { roleInclude } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Edit role" };
@@ -19,7 +21,10 @@ export default async function EditRolePage({ params }: { params: Promise<{ roleI
   });
   if (!role) notFound();
 
-  const verticals = await db.vertical.findMany({ orderBy: { name: "asc" } });
+  const [verticals, matches] = await Promise.all([
+    db.vertical.findMany({ orderBy: { name: "asc" } }),
+    db.match.count({ where: { roleId } }),
+  ]);
   const action = async (state: ActionState, formData: FormData) => {
     "use server";
     return updateRole(roleId, state, formData);
@@ -27,6 +32,7 @@ export default async function EditRolePage({ params }: { params: Promise<{ roleI
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      <BackLink href="/company/roles" label="All jobs" />
       <PageHeader
         title={`Edit ${role.title}`}
         description="Changing requirements rescores the queue immediately. Nobody already matched is dropped."
@@ -56,6 +62,10 @@ export default async function EditRolePage({ params }: { params: Promise<{ roleI
           status: role.status,
         }}
       />
+
+      {can(ctx.role, "role.edit") && role.kind === "ROLE" ? (
+        <DeleteRole roleId={role.id} title={role.title} matches={matches} />
+      ) : null}
     </div>
   );
 }

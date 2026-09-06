@@ -3,8 +3,6 @@
 import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 
-export type BrowseMode = "anyone" | "roles";
-
 /**
  * Two controls, and that is the whole bar.
  *
@@ -23,21 +21,16 @@ export type BrowseMode = "anyone" | "roles";
  */
 export function BrowseFilters({
   initial,
-  mode,
   roles,
   selectedRole,
-  canSearchEveryone,
   sort = "fit",
   keenOnly = false,
   showEverything,
   hiddenCount = 0,
 }: {
   initial: Record<string, string | undefined>;
-  mode: BrowseMode;
   roles: { id: string; title: string }[];
   selectedRole: string | null;
-  /** Searching outside your own queues is on the bigger plans. */
-  canSearchEveryone: boolean;
   sort?: string;
   keenOnly?: boolean;
   showEverything?: boolean;
@@ -57,20 +50,25 @@ export function BrowseFilters({
 
   return (
     <div className="space-y-3">
+      {/*
+        One chip per job, and All my jobs only when there is more than one to
+        combine. With a single job the two chips said the same thing.
+      */}
       <div className="flex flex-wrap items-center gap-2">
-        <Chip on={mode === "roles" && !selectedRole} onClick={() => go({ mode: "roles", role: null })}>
-          All my jobs
-        </Chip>
+        {roles.length > 1 ? (
+          <Chip on={!selectedRole} onClick={() => go({ role: null })}>
+            All my jobs
+          </Chip>
+        ) : null}
         {roles.map((r) => (
-          <Chip key={r.id} on={selectedRole === r.id} onClick={() => go({ mode: "roles", role: r.id })}>
+          <Chip
+            key={r.id}
+            on={roles.length === 1 || selectedRole === r.id}
+            onClick={() => go({ role: r.id })}
+          >
             {r.title}
           </Chip>
         ))}
-        {canSearchEveryone ? (
-          <Chip on={mode === "anyone"} onClick={() => go({ mode: null, role: null })}>
-            Everyone on jinder
-          </Chip>
-        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border bg-surface px-4 py-3">
@@ -92,20 +90,18 @@ export function BrowseFilters({
           </Segment>
         </Control>
 
-        {mode === "roles" ? (
-          <label className="ml-auto flex items-center gap-2 text-sm text-muted">
+        <label className="ml-auto flex items-center gap-2 text-sm text-muted">
             <input
               type="checkbox"
               checked={!!showEverything}
               onChange={(e) => go({ everything: e.currentTarget.checked ? "1" : null })}
               className="size-4 accent-[var(--brand)]"
             />
-            Include people below the bar
-            {hiddenCount > 0 && !showEverything ? (
-              <span className="text-faint">({hiddenCount})</span>
-            ) : null}
-          </label>
-        ) : null}
+          Include people below the bar
+          {hiddenCount > 0 && !showEverything ? (
+            <span className="text-faint">({hiddenCount})</span>
+          ) : null}
+        </label>
       </div>
     </div>
   );

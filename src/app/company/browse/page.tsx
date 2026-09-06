@@ -4,9 +4,9 @@ import { requireMembership, can } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { getAllRolesQueue, getRoleQueue, toPublicCandidate } from "@/lib/queries";
 import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
-import { canSearchEveryone, planById } from "@/lib/plans";
+import { planById } from "@/lib/plans";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
-import { BrowseFilters, type BrowseMode } from "./filters";
+import { BrowseFilters } from "./filters";
 import { BrowseSplit } from "./browse-split";
 import type { QueueItem } from "../roles/[roleId]/queue/queue-list";
 
@@ -24,7 +24,6 @@ export default async function BrowsePage({
   searchParams,
 }: {
   searchParams: Promise<{
-    mode?: string;
     role?: string;
     sort?: string;
     keen?: string;
@@ -41,10 +40,9 @@ export default async function BrowsePage({
   });
   const roles = allRoles.filter((r) => r.status === "OPEN");
 
-  const openSearch = canSearchEveryone(ctx.company.plan);
   const asked = sp.role ? allRoles.find((r) => r.id === sp.role) : undefined;
-  const selected = asked?.status === "OPEN" ? asked.id : null;
-  const mode: BrowseMode = sp.mode === "anyone" && openSearch ? "anyone" : "roles";
+  // With one job there is nothing to combine, so it is always the one selected.
+  const selected = asked?.status === "OPEN" ? asked.id : roles.length === 1 ? roles[0].id : null;
 
   const sort = sp.sort === "newest" ? "newest" : "recommended";
   const keenOnly = sp.keen === "1";
@@ -54,10 +52,8 @@ export default async function BrowsePage({
   const bar = (hiddenCount = 0) => (
     <BrowseFilters
       initial={sp}
-      mode={mode}
       roles={roles}
       selectedRole={selected}
-      canSearchEveryone={openSearch}
       sort={sp.sort}
       keenOnly={keenOnly}
       showEverything={showEverything}
@@ -111,11 +107,7 @@ export default async function BrowsePage({
   let hiddenCount = 0;
   let summary = "";
 
-  if (mode === "anyone") {
-    const queue = await getAllRolesQueue(ctx.company.id, { sort, fullPool: true });
-    summary = "Everybody on jinder who can be matched, scored against your closest job.";
-    items = toItems(queue.entries);
-  } else if (selected) {
+  if (selected) {
     const queue = await getRoleQueue(selected, { sort, fullPool: showEverything });
     hiddenCount = queue.hiddenCount;
     summary = `Ranked for ${queue.role.title}.`;
@@ -157,16 +149,14 @@ export default async function BrowsePage({
         <BrowseSplit roleId={selected ?? roles[0]?.id ?? ""} items={items} canSwipe={canSwipe} />
       )}
 
-      {!openSearch ? (
-        <p className="text-xs leading-relaxed text-faint">
-          You are seeing the people who fit the jobs you are running. Searching every candidate on
-          jinder, whether or not they match a job you have written, is on Growth and up.{" "}
-          <Link href="/company/billing" className="font-medium underline">
-            See the plans
-          </Link>
-          .
-        </p>
-      ) : null}
+      <p className="text-xs leading-relaxed text-faint">
+        You see the people who fit the jobs you are running, because a job is a queue. Running more
+        jobs at once is what a bigger plan buys.{" "}
+        <Link href="/company/billing" className="font-medium underline">
+          See the plans
+        </Link>
+        .
+      </p>
     </div>
   );
 }

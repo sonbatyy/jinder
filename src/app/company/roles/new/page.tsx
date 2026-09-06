@@ -6,6 +6,7 @@ import { roleAllowance } from "@/lib/role-limits";
 import { createRole } from "../../actions";
 import { Alert, PageHeader } from "@/components/ui";
 import { RoleForm } from "@/components/role-form";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "New role account" };
 
@@ -19,6 +20,7 @@ export default async function NewRolePage() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <BackLink href="/company/roles" label="All jobs" />
       <PageHeader
         title="New role account"
         description="One account per open position. It only receives candidates who fit these requirements."

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { NoAccess } from "@/components/no-access";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { CheckoutFlow } from "./checkout-flow";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Checkout" };
 
@@ -45,6 +46,7 @@ export default async function CheckoutPage({
 
   return (
     <div className="mx-auto max-w-3xl">
+      <BackLink href="/company/billing" label="Billing" />
       <PageHeader
         title="Checkout"
         description={`Moving ${ctx.company.name} to the ${plan.name} plan.`}

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadMatchContext, markConversationRead } from "@/lib/chat-actions";
 import { db } from "@/lib/db";
@@ -9,6 +8,7 @@ import { Chat } from "@/components/chat";
 import { MatchExplanation } from "@/components/match-explanation";
 import { Badge, Card, CardHeader } from "@/components/ui";
 import { formatSalary } from "@/lib/currencies";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Conversation" };
 
@@ -39,9 +39,7 @@ export default async function CandidateMatchPage({
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:items-start">
       <div className="min-w-0">
-        <Link href="/candidate/matches" className="mb-3 inline-block text-sm text-muted hover:text-text">
-          ← All matches
-        </Link>
+        <BackLink href="/candidate/matches" label="All matches" />
         <Chat
           matchId={matchId}
           conversationId={ctx.match.conversation.id}

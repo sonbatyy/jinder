@@ -75,8 +75,8 @@ export default async function ForCandidatesPage() {
         <FeatureRow
           eyebrow="Your profile"
           tone="craft"
-          title="Upload a CV. Watch it fill itself in."
-          body="Skills, jobs, education, languages and links, extracted for you in seconds. It is a first draft and never a final answer, so you review every field before a single thing is saved."
+          title="Write it once, properly."
+          body="Your skills, your history, your languages and your links, in your own words. Nothing on your card was guessed by a machine, and your CV stays attached as the file you uploaded, shared with a company only once you have matched."
           bullets={[
             "A strength meter that ranks what is still missing by how much it is worth",
             `Reach ${MIN_STRENGTH_TO_MATCH} percent and you start appearing in recruiter queues`,

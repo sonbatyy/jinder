@@ -81,7 +81,6 @@ export const PLANS: PlanSpec[] = [
     features: [
       "10 open jobs at once",
       "15 seats, then €49 each",
-      "Search every candidate, not only your queues",
       "Interview scheduling",
       "Funnel analytics per job",
       "Company branding page",
@@ -102,7 +101,6 @@ export const PLANS: PlanSpec[] = [
     features: [
       "Unlimited open jobs",
       "40 seats, then €39 each",
-      "Search every candidate, not only your queues",
       "Saved searches and alerts",
       "Verticals for interns, contract and full time",
       "Audit log export",
@@ -110,17 +108,6 @@ export const PLANS: PlanSpec[] = [
     ],
   },
 ];
-
-/**
- * Searching outside your own queues is a paid capability.
- *
- * The queue is what a job buys you: the people who fit it, ranked, with the
- * reasoning shown. Looking at everybody on jinder is a different product and
- * it is priced like one.
- */
-export function canSearchEveryone(plan: BillingPlan) {
-  return plan === "GROWTH" || plan === "SCALE";
-}
 
 export const CANDIDATE_BOOST_PRICE = 9;
 

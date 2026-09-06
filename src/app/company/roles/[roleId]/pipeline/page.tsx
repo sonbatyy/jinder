@@ -8,6 +8,7 @@ import { HIRING_STEPS, stageFor, stepOf, type HiringStep } from "@/lib/hiring-st
 import { addNote, moveCard } from "../../../actions";
 import { Alert, Avatar, Badge, ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
 import { Heart } from "@/components/heart";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = { title: "Shortlist" };
 
@@ -40,6 +41,7 @@ export default async function ShortlistPage({ params }: { params: Promise<{ role
 
   return (
     <div className="space-y-5">
+      <BackLink href="/company/roles" label="All jobs" />
       <PageHeader
         title={`${role.title} shortlist`}
         description="Everybody you said yes to for this role, and where each of them stands."

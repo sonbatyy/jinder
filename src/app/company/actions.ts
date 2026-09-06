@@ -382,6 +382,44 @@ async function currentRoleAllowance(companyId: string, plan: BillingPlan) {
   return roleAllowance(plan, open);
 }
 
+/**
+ * Delete a job.
+ *
+ * Closing it is almost always what you want, and it is what the form offers
+ * first: a closed job keeps its matches, its conversations and its history and
+ * stops receiving anybody. Deleting takes all of that with it, so it asks for
+ * the title to be typed and refuses outright once anybody has matched, because
+ * a conversation somebody is in the middle of is not yours alone to erase.
+ */
+export async function deleteRole(_: ActionState, formData: FormData): Promise<ActionState> {
+  const roleId = String(formData.get("roleId"));
+  const typed = String(formData.get("confirm") ?? "").trim();
+  const ctx = await requireOwnedRole(roleId, "role.edit");
+
+  if (ctx.jobRole.kind === "BROWSE")
+    return { error: "The browse account is not a job and cannot be deleted." };
+  if (typed.toLowerCase() !== ctx.jobRole.title.toLowerCase())
+    return { error: `Type the job title exactly to confirm: ${ctx.jobRole.title}` };
+
+  const matches = await db.match.count({ where: { roleId } });
+  if (matches > 0)
+    return {
+      error: `${matches} ${matches === 1 ? "person has" : "people have"} matched with this job, and deleting it would erase those conversations. Close the job instead: it stops receiving anybody and keeps the history.`,
+    };
+
+  await db.role.delete({ where: { id: roleId } });
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "role.delete",
+    entityType: "Role",
+    entityId: roleId,
+    meta: { title: ctx.jobRole.title },
+  });
+  revalidatePath("/company/roles");
+  redirect("/company/roles");
+}
+
 // ------------------------------------------------------------ queue actions
 
 export async function swipeCandidate(

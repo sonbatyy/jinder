@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HIRING_STEPS, stageFor, stepOf } from "./hiring-steps";
-import { PLANS, canSearchEveryone } from "./plans";
+import { PLANS } from "./plans";
 import { fitNote, monthlyTotal, planFits, recommendPlan } from "./onboarding";
 import { roleAllowance } from "./role-limits";
 
@@ -83,13 +83,6 @@ test("each paid plan is dearer and roomier than the one below it", () => {
       p.includedRoles === "unlimited" ? Infinity : p.includedRoles;
     assert.ok(rooms(above) > rooms(below), `${above.name} runs no more jobs`);
   }
-});
-
-test("searching outside your own queues is a paid capability", () => {
-  assert.equal(canSearchEveryone("FREE"), false);
-  assert.equal(canSearchEveryone("STARTER"), false);
-  assert.equal(canSearchEveryone("GROWTH"), true);
-  assert.equal(canSearchEveryone("SCALE"), true);
 });
 
 test("scale has no cap, so it is never at the limit", () => {
