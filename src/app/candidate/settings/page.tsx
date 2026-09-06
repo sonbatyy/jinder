@@ -151,26 +151,28 @@ export default async function CandidateSettingsPage() {
 
       <PasswordCard email={user.email} name={profile.fullName} />
 
-      <SettingsSection label="Help">
+      {/*
+        These two live on the public site, which has its own header. Opening
+        them in a new tab keeps jinder where you left it, so answering a
+        question does not cost you the page you were on.
+      */}
+      <SettingsSection
+        label="Help"
+        footnote="Both open in a new tab, so you keep your place here."
+      >
         <SettingsRow
           label="Help centre"
-          control={
-            <Link href="/help" className="text-sm font-semibold text-accent hover:underline">
-              Open
-            </Link>
-          }
+          description="Answers on matching, scores, confidential mode and your data."
+          control={<ExternalLink href="/help" />}
         />
         <SettingsRow
           label="Contact us"
-          control={
-            <Link href="/contact" className="text-sm font-semibold text-accent hover:underline">
-              Open
-            </Link>
-          }
+          description="A person reads every message."
+          control={<ExternalLink href="/contact" />}
         />
       </SettingsSection>
 
-      <DangerZone />
+      <DangerZone hidden={profile.availability === "NOT_LOOKING"} />
     </div>
   );
 }
@@ -223,5 +225,24 @@ function BoostCard({
         </form>
       </div>
     </div>
+  );
+}
+
+/** Opens on the public site in its own tab, and says so before you click it. */
+function ExternalLink({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 rounded-full border border-border-strong px-4 py-2 text-sm font-semibold transition-colors hover:bg-surface-2"
+    >
+      Open
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+        <path d="M9 5h10v10" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M19 5 6 18" strokeLinecap="round" />
+      </svg>
+      <span className="sr-only">in a new tab</span>
+    </a>
   );
 }

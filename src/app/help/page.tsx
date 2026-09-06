@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
+import { appHome } from "@/lib/app-home";
 import { CalloutRow, MarketingHero, Section } from "@/components/marketing";
 import { GuideCards } from "@/components/guide-cards";
 import { GUIDES } from "./guides";
@@ -13,12 +14,14 @@ export const metadata: Metadata = {
     "Answers about matching, scores, confidential mode, team permissions, billing and your data.",
 };
 
-export default function HelpPage() {
+export default async function HelpPage() {
+  const signedInAs = await appHome();
+
   const total = FAQ.reduce((n, c) => n + c.entries.length, 0);
 
   return (
     <div className="flex min-h-screen flex-col">
-      <PublicNav />
+      <PublicNav signedInAs={signedInAs ?? undefined} />
       <main className="flex-1">
         <MarketingHero
           compact

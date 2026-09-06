@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
+import { appHome } from "@/lib/app-home";
 import { InlineLink, MarketingHero, Section } from "@/components/marketing";
 import { ContactForm } from "./contact-form";
 
@@ -24,10 +25,12 @@ const CHANNELS = [
   },
 ];
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const signedInAs = await appHome();
+
   return (
     <div className="flex min-h-screen flex-col">
-      <PublicNav />
+      <PublicNav signedInAs={signedInAs ?? undefined} />
       <main className="flex-1">
         <MarketingHero
           compact

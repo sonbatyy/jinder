@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
+import { appHome } from "@/lib/app-home";
 import { CalloutRow, InlineLink, MarketingHero, Section } from "@/components/marketing";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { ExpandingCards } from "@/components/expanding-cards";
@@ -11,10 +12,12 @@ export const metadata: Metadata = {
   description: "Monthly plans by the seat for hiring teams. Free forever for candidates.",
 };
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const signedInAs = await appHome();
+
   return (
     <div className="flex min-h-screen flex-col">
-      <PublicNav />
+      <PublicNav signedInAs={signedInAs ?? undefined} />
       <main className="flex-1">
         <MarketingHero
           compact

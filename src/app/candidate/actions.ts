@@ -128,7 +128,12 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
 // ------------------------------------------------------------ discovery
 
 const discoverySchema = z.object({
-  availability: z.enum(["ACTIVELY_LOOKING", "OPEN", "NOT_LOOKING"]),
+  /**
+   * Absent while the profile is hidden. Saving what you are looking for must
+   * not quietly put you back in front of companies: coming back is its own
+   * decision, made with its own button.
+   */
+  availability: z.enum(["ACTIVELY_LOOKING", "OPEN"]).optional(),
   remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
   salaryMin: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
   salaryMax: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
@@ -170,7 +175,7 @@ export async function saveDiscovery(_: ActionState, formData: FormData): Promise
   await db.candidateProfile.update({
     where: { id: profileId },
     data: {
-      availability: d.availability as Availability,
+      ...(d.availability ? { availability: d.availability as Availability } : {}),
       remotePref: d.remotePref as RemotePref,
       salaryMin: min,
       salaryMax: max,
@@ -190,6 +195,31 @@ export async function saveDiscovery(_: ActionState, formData: FormData): Promise
   revalidatePath("/candidate/settings");
   revalidatePath("/candidate/discover");
   return { ok: "Saved. This changes who you are shown to." };
+}
+
+/**
+ * Hide, or come back.
+ *
+ * Hiding is the alternative offered before deleting, and it is deliberately
+ * not a switch buried among the other preferences: it is a decision with its
+ * own button in both directions. Nothing is deleted, no match is broken, and
+ * conversations already open carry on.
+ */
+export async function setHidden(hidden: boolean) {
+  const { profileId, user } = await requireCandidate();
+  await db.candidateProfile.update({
+    where: { id: profileId },
+    data: { availability: hidden ? "NOT_LOOKING" : "OPEN" },
+  });
+  await audit({
+    actorId: user.id,
+    action: hidden ? "profile.hide" : "profile.unhide",
+    entityType: "CandidateProfile",
+    entityId: profileId,
+  });
+  revalidatePath("/candidate/settings");
+  revalidatePath("/candidate/discover");
+  return { ok: true as const };
 }
 
 export async function setPrivacy(formData: FormData) {

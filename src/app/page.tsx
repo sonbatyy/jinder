@@ -3,8 +3,11 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { Badge, ButtonLink, Card, ScoreRing } from "@/components/ui";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
+import { appHome } from "@/lib/app-home";
 
 export default async function LandingPage() {
+  const signedInAs = await appHome();
+
   const session = await getSession();
   if (session)
     redirect(
@@ -17,7 +20,7 @@ export default async function LandingPage() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <PublicNav />
+      <PublicNav signedInAs={signedInAs ?? undefined} />
 
       <main className="flex-1">
         <section className="mx-auto grid max-w-[1280px] items-center gap-12 px-6 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">

@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { saveDiscovery, type ActionState } from "../actions";
+import { useActionState, useState, useTransition } from "react";
+import { saveDiscovery, setHidden, type ActionState } from "../actions";
 import { CURRENCIES, currencySymbol } from "@/lib/currencies";
 import { TITLE_GROUPS, WORK_TYPES, WORK_TYPE_LABELS } from "@/lib/job-titles";
 import { Alert, Button, Select } from "@/components/ui";
-import { ChipToggles, RangeField, Segmented, SettingsRow, SettingsSection, Toggle } from "@/components/settings-ui";
+import { ChipToggles, RangeField, Segmented, SettingsRow, SettingsSection } from "@/components/settings-ui";
 
 const initial: ActionState = {};
 
@@ -31,8 +31,9 @@ export type DiscoveryValues = {
  */
 export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
   const [state, action, pending] = useActionState(saveDiscovery, initial);
-  const [visible, setVisible] = useState(values.availability !== "NOT_LOOKING");
-  const [openness, setOpenness] = useState(
+  const [unhiding, startUnhide] = useTransition();
+  const visible = values.availability !== "NOT_LOOKING";
+  const [openness] = useState(
     values.availability === "NOT_LOOKING" ? "OPEN" : values.availability,
   );
   const [currency, setCurrency] = useState(values.salaryCurrency);
@@ -45,29 +46,21 @@ export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
       {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
       {state.ok ? <Alert tone="ok">{state.ok}</Alert> : null}
 
-      {/* The one field the switch and the segmented control together produce. */}
-      <input type="hidden" name="availability" value={visible ? openness : "NOT_LOOKING"} />
+      {/*
+        Only sent while the profile is visible. Hiding and coming back are their
+        own buttons, so saving your preferences can never put you back in front
+        of companies by accident.
+      */}
+      {visible ? <input type="hidden" name="availability" value={openness} /> : null}
 
       <SettingsSection
         label="Show me on jinder"
         footnote={
           visible
-            ? "While this is on, roles that fit you can see your card and swipe on it. Turning it off keeps your profile and your matches, it just stops new companies finding you."
-            : "You are hidden. Nobody new can see your card, your existing conversations carry on as normal, and nothing is deleted."
+            ? "Roles that fit you can see your card and swipe on it. You can hide instead of leaving, from the bottom of this page."
+            : "Nothing was deleted. Your profile, your matches and every conversation are exactly where you left them."
         }
       >
-        <SettingsRow
-          label="Visible to companies"
-          description={visible ? "Your card is in the queues you fit." : "Nobody new can find you."}
-          control={
-            <Toggle
-              name="visible"
-              label="Show me to companies"
-              defaultChecked={visible}
-              onChange={setVisible}
-            />
-          }
-        />
         {visible ? (
           <SettingsRow label="How keen are you?" description="Companies see this on your card.">
             <Segmented
@@ -79,7 +72,22 @@ export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
               ]}
             />
           </SettingsRow>
-        ) : null}
+        ) : (
+          <SettingsRow
+            label="Your profile is hidden"
+            description="No company can find you, and nobody new can swipe on your card."
+            control={
+              <button
+                type="button"
+                disabled={unhiding}
+                onClick={() => startUnhide(() => void setHidden(false))}
+                className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-[var(--brand-text)] disabled:opacity-50"
+              >
+                {unhiding ? "Bringing you back…" : "Show me again"}
+              </button>
+            }
+          />
+        )}
       </SettingsSection>
 
       <SettingsSection

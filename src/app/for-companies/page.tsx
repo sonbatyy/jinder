@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
+import { appHome } from "@/lib/app-home";
 import {
   CalloutRow,
   Eyebrow,
@@ -59,10 +60,12 @@ const METRO_LINES = [
 ] as const;
 
 
-export default function ForCompaniesPage() {
+export default async function ForCompaniesPage() {
+  const signedInAs = await appHome();
+
   return (
     <div className="flex min-h-screen flex-col">
-      <PublicNav />
+      <PublicNav signedInAs={signedInAs ?? undefined} />
       <main className="flex-1">
         <MarketingHero
           eyebrow="For companies and recruiters"

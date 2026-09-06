@@ -23,7 +23,7 @@ const LINKS = [
  * grows out from the centre, and the mobile menu is a height animated drawer
  * that locks the page behind it.
  */
-export function PublicNav() {
+export function PublicNav({ signedInAs }: { signedInAs?: { href: string; label: string } }) {
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -84,19 +84,35 @@ export function PublicNav() {
           ))}
         </ul>
 
+        {/*
+          Signed in people land here too, from the help and contact links inside
+          the product. Showing them Log in and Sign up made the site look like
+          it had signed them out, and left no way back.
+        */}
         <div className="flex shrink-0 items-center gap-2">
-          <Link
-            href="/login"
-            className="hidden rounded-full px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:text-text sm:block"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/signup"
-            className="hidden rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-[var(--brand-text)] transition-colors hover:bg-brand-strong sm:block"
-          >
-            Sign up
-          </Link>
+          {signedInAs ? (
+            <Link
+              href={signedInAs.href}
+              className="hidden rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-[var(--brand-text)] transition-colors hover:bg-brand-strong sm:block"
+            >
+              {signedInAs.label}
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="hidden rounded-full px-4 py-2.5 text-sm font-medium text-muted transition-colors hover:text-text sm:block"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="hidden rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-[var(--brand-text)] transition-colors hover:bg-brand-strong sm:block"
+              >
+                Sign up
+              </Link>
+            </>
+          )}
 
           <button
             type="button"
@@ -141,18 +157,29 @@ export function PublicNav() {
               ))}
             </ul>
             <div className="flex flex-col gap-2 px-6 pb-6 pt-2">
-              <Link
-                href="/signup"
-                className="w-full rounded-full bg-brand px-5 py-3.5 text-center text-sm font-semibold text-[var(--brand-text)]"
-              >
-                Sign up
-              </Link>
-              <Link
-                href="/login"
-                className="w-full rounded-full border border-border-strong px-5 py-3.5 text-center text-sm font-semibold"
-              >
-                Log in
-              </Link>
+              {signedInAs ? (
+                <Link
+                  href={signedInAs.href}
+                  className="w-full rounded-full bg-brand px-5 py-3.5 text-center text-sm font-semibold text-[var(--brand-text)]"
+                >
+                  {signedInAs.label}
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/signup"
+                    className="w-full rounded-full bg-brand px-5 py-3.5 text-center text-sm font-semibold text-[var(--brand-text)]"
+                  >
+                    Sign up
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="w-full rounded-full border border-border-strong px-5 py-3.5 text-center text-sm font-semibold"
+                  >
+                    Log in
+                  </Link>
+                </>
+              )}
             </div>
           </motion.div>
         ) : null}
