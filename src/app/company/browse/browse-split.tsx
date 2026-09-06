@@ -70,9 +70,9 @@ export function BrowseSplit({
     <div className="space-y-4">
       {toast ? <Alert tone="ok">{toast}</Alert> : null}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
-        {/* The one you are reading. */}
-        <div className="order-2 min-w-0 lg:order-1 lg:sticky lg:top-24">
+      <div className="grid gap-5 lg:grid-cols-[22rem_1fr] lg:items-start">
+        {/* The one you are reading, on the right, where there is room for it. */}
+        <div className="order-2 min-w-0 lg:sticky lg:top-24">
           {open ? (
             <CandidateCard
               key={open.candidate.id}
@@ -164,8 +164,8 @@ export function BrowseSplit({
           )}
         </div>
 
-        {/* The list. */}
-        <ul className="order-1 space-y-1.5 lg:order-2 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto lg:pr-1">
+        {/* The list you scan, on the left, where the eye starts. */}
+        <ul className="order-1 space-y-1.5 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto lg:pr-1">
           {items.map((item) => {
             const person = item.candidate;
             const decided = handled[person.id];

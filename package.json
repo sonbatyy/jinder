@@ -12,6 +12,7 @@
     "db:seed": "prisma db seed",
     "db:accounts": "tsx prisma/demo-accounts.ts",
     "db:rescore": "tsx prisma/rescore.ts",
+    "db:fake": "tsx prisma/fake-candidates.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
     "typecheck": "tsc --noEmit",

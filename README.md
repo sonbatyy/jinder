@@ -19,6 +19,7 @@ npm run db:up      # Postgres 16 in Docker on 5433
 npm run db:migrate # apply the schema
 npm run db:seed    # demo company, 8 candidates, 5 roles, a live match
 npm run db:accounts # one login per role: owner, lead, manager, observer, candidate
+npm run db:fake -- 120 # a crowd of test candidates to fill the queues
 npm run dev        # http://localhost:3002
 ```
 
@@ -51,6 +52,19 @@ Every one of these signs in with the password `admin`:
 
 Login accepts a username or an email. Signup still requires a real email address,
 and a password that clears the policy in `src/lib/password.ts`.
+
+### A crowd to test against
+
+```bash
+npm run db:fake -- 120   # deterministic, additive, safe to re-run
+```
+
+Generates candidates across twelve disciplines, every seniority, cities from
+the whole list, with a spread of availability, salary bands, work types and
+strength scores. Roughly one in five is deliberately thin, so the strength
+meter and the below the bar toggle have something to act on, one in eight is
+confidential and one in seven is boosted. They sign in as `tester001` upwards
+on `password123`.
 
 The rest of the seed is the supporting cast, still on `password123`: seven more
 candidates at `@example.com`, `recruiter@northwind.com`,
