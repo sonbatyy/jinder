@@ -4,14 +4,16 @@ import { requireCandidate } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { flags } from "@/lib/flags";
 import { CANDIDATE_BOOST_PRICE, desiredRoleLimit } from "@/lib/plans";
-import { setPrivacy, toggleBoost } from "../actions";
+import { setPrivacy } from "../actions";
 import { PageHeader } from "@/components/ui";
 import { SettingsRow, SettingsSection, Toggle } from "@/components/settings-ui";
 import { ConsentPanel } from "@/components/consent-panel";
 import { DangerZone } from "@/components/danger-zone";
+import { BoostCard } from "./boost-card";
 import { DiscoveryCard } from "./discovery-card";
 import { PasswordCard } from "@/components/password-card";
 import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
+import { boostState } from "@/lib/boost";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -34,7 +36,7 @@ export default async function CandidateSettingsPage() {
   const latest = new Map<string, boolean>();
   for (const c of consents) if (!latest.has(c.kind)) latest.set(c.kind, c.granted);
 
-  const boosted = profile.boostActive && (!profile.boostUntil || profile.boostUntil > new Date());
+  const boost = boostState(profile);
 
   return (
     <div className="mx-auto max-w-xl space-y-6 pb-4">
@@ -42,8 +44,9 @@ export default async function CandidateSettingsPage() {
 
       {flags.candidateBoost ? (
         <BoostCard
-          active={boosted}
-          until={profile.boostUntil}
+          active={boost.active}
+          until={boost.until}
+          daysLeft={boost.daysLeft}
           price={CANDIDATE_BOOST_PRICE}
           limit={desiredRoleLimit(true)}
         />
@@ -58,7 +61,7 @@ export default async function CandidateSettingsPage() {
           salaryMin: profile.salaryMin,
           salaryMax: profile.salaryMax,
           salaryCurrency: profile.salaryCurrency,
-          roleLimit: desiredRoleLimit(boosted),
+          roleLimit: desiredRoleLimit(boost.active),
         }}
       />
 
@@ -173,57 +176,6 @@ export default async function CandidateSettingsPage() {
       </SettingsSection>
 
       <DangerZone hidden={profile.availability === "NOT_LOOKING"} />
-    </div>
-  );
-}
-
-/** The one card on the page that is trying to sell you something, and it looks like it. */
-function BoostCard({
-  active,
-  until,
-  price,
-  limit,
-}: {
-  active: boolean;
-  until: Date | null;
-  price: number;
-  limit: number;
-}) {
-  return (
-    <div className="overflow-hidden rounded-2xl border border-transparent bg-accent text-white shadow-[var(--shadow-pop)]">
-      <div className="p-6">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
-              {active ? "Boost is on" : "jinder Boost"}
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
-              Be seen by more of the right people
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-white/85">
-              Look for {limit} job titles at once instead of one, and your likes sit at the top of the
-              queue a company works through. It changes where you sit, never whether you match:
-              companies still see your score and can reorder at any time.
-            </p>
-            {active && until ? (
-              <p className="mt-2 text-sm text-white/70">Renews {until.toLocaleDateString()}.</p>
-            ) : null}
-          </div>
-          <span aria-hidden className="text-3xl leading-none">
-            ♥
-          </span>
-        </div>
-
-        <form action={toggleBoost} className="mt-5 flex flex-wrap items-center gap-3">
-          <button
-            type="submit"
-            className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-accent transition-transform hover:-translate-y-0.5"
-          >
-            {active ? "Turn boost off" : `Turn boost on, €${price} a month`}
-          </button>
-          {!active ? <span className="text-sm text-white/75">Cancel whenever.</span> : null}
-        </form>
-      </div>
     </div>
   );
 }

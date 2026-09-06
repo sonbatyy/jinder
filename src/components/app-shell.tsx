@@ -16,12 +16,15 @@ export function AppShell({
   nav,
   userLabel,
   userSub,
+  userTag,
   unread,
   children,
 }: {
   nav: NavItem[];
   userLabel: string;
   userSub?: string;
+  /** A short pill beside the name, for a state that is true on every page. */
+  userTag?: string;
   unread: number;
   children: React.ReactNode;
 }) {
@@ -43,6 +46,16 @@ export function AppShell({
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <NotificationBell initialUnread={unread} />
+
+            {/*
+              Boost is a paid thing you can forget you are paying for, so it
+              says so in the one place that is on every page.
+            */}
+            {userTag ? (
+              <span className="hidden rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent lg:inline-block">
+                {userTag}
+              </span>
+            ) : null}
 
             <div className="hidden pl-1 text-right lg:block">
               <p className="max-w-[13rem] truncate text-sm font-semibold leading-tight">

@@ -6,15 +6,19 @@ import { getRoleDeck } from "@/lib/queries";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
 import { Alert, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { SwipeDeck } from "./swipe-deck";
+import { ReferralBanner } from "@/components/referral-banner";
+import { pendingReferralFor } from "@/lib/referrals";
 
 export const metadata: Metadata = { title: "Discover roles" };
 
 export default async function DiscoverPage() {
-  const { profileId } = await requireCandidate();
+  const { profileId, user } = await requireCandidate();
   const [profile, deck] = await Promise.all([
     db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } }),
     getRoleDeck(profileId),
   ]);
+
+  const referral = await pendingReferralFor(user.id, profile.strengthScore);
 
   const cards = deck.map(({ role, score }) => ({
     id: role.id,
@@ -48,6 +52,12 @@ export default async function DiscoverPage() {
         title="Discover roles"
         description="Swipe right on the ones you want. Nothing is sent until both sides say yes."
       />
+
+      {referral ? (
+        <div className="mb-5">
+          <ReferralBanner {...referral} />
+        </div>
+      ) : null}
 
       {profile.strengthScore < MIN_STRENGTH_TO_MATCH ? (
         <div className="mb-5">

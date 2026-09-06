@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { computeStrength } from "@/lib/profile-strength";
+import { notifyReferralSignup } from "@/lib/referrals";
 import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/password";
 import { randomBytes } from "node:crypto";
 
@@ -73,6 +74,11 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
   if (await db.user.findUnique({ where: { email } }))
     return { error: "An account with that email already exists" };
 
+  // Check the code before the account exists. Silently dropping a mistyped one
+  // is how a referral ends up looking like it worked when it never did.
+  if (referral && !(await db.candidateProfile.findUnique({ where: { referralCode: referral.toUpperCase() } })))
+    return { error: "That referral code does not match anybody. Check it, or leave it blank." };
+
   const strength = computeStrength({
     headline: "",
     bio: "",
@@ -107,7 +113,9 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
     },
   });
 
-  // Referral attribution. The reward is issued once the referee qualifies.
+  // Referral attribution. The reward lands once the referee qualifies, and the
+  // referrer is told the moment somebody joins, so the wait is visible rather
+  // than silent on both sides.
   if (referral) {
     const referrer = await db.candidateProfile.findUnique({
       where: { referralCode: referral.toUpperCase() },
@@ -116,6 +124,7 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
       await db.referral.create({
         data: { referrerId: referrer.userId, refereeId: user.id, code: referral.toUpperCase() },
       });
+      await notifyReferralSignup(referrer.userId, fullName);
     }
   }
 

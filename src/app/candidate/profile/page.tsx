@@ -22,16 +22,20 @@ import {
   removeSkill,
 } from "../actions";
 import { RepeaterSection } from "./repeaters";
+import { ReferralBanner } from "@/components/referral-banner";
+import { pendingReferralFor } from "@/lib/referrals";
 
 export const metadata: Metadata = { title: "Your profile" };
 
 export default async function ProfilePage() {
-  const { profileId } = await requireCandidate();
+  const { profileId, user } = await requireCandidate();
   const profile = await db.candidateProfile.findUniqueOrThrow({
     where: { id: profileId },
     include: candidateInclude,
   });
 
+
+  const referral = await pendingReferralFor(user.id, profile.strengthScore);
 
   const documents = await db.candidateDocument.findMany({
     where: { profileId },
@@ -74,6 +78,8 @@ export default async function ProfilePage() {
           title="Your profile"
           description="This is what a recruiter sees when your card comes up in their queue."
         />
+
+        {referral ? <ReferralBanner {...referral} /> : null}
 
         <ProfileUploads
           fullName={profile.fullName}

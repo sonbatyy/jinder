@@ -4,6 +4,7 @@ import { scoreMatch } from "./matching/engine";
 import type { CandidateInput, MatchScore, RoleInput } from "./matching/types";
 import { rank, type SortMode } from "./matching/ranking";
 import { MIN_STRENGTH_TO_MATCH } from "./profile-strength";
+import { boostState } from "./boost";
 import type { Prisma } from "@prisma/client";
 
 // ------------------------------------------------------------ shapes
@@ -74,7 +75,7 @@ export function toCandidateInput(c: FullCandidate): CandidateInput {
     })),
     languages: c.languages.map((l) => l.name),
     strengthScore: c.strengthScore,
-    boostActive: c.boostActive && (!c.boostUntil || c.boostUntil > new Date()),
+    boostActive: boostState(c).active,
   };
 }
 
@@ -212,7 +213,7 @@ export async function getRoleQueue(
       candidate,
       score,
       likedAt: likedByCandidate.get(candidate.id) ?? null,
-      boosted: candidate.boostActive && (!candidate.boostUntil || candidate.boostUntil > new Date()),
+      boosted: boostState(candidate).active,
       matched: matchedIds.has(candidate.id),
       card: card ? { stage: card.stage, shortlisted: card.shortlisted } : null,
     });
@@ -294,7 +295,7 @@ export async function getAllRolesQueue(
       role: best.role,
       score: best.score,
       likedAt: likedByCandidate.get(candidate.id) ?? null,
-      boosted: candidate.boostActive && (!candidate.boostUntil || candidate.boostUntil > new Date()),
+      boosted: boostState(candidate).active,
       matched: matchedIds.has(candidate.id),
       card: card ? { stage: card.stage, shortlisted: card.shortlisted } : null,
     });

@@ -8,6 +8,8 @@ import { requireCandidate } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { computeStrength, MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
 import { notify } from "@/lib/notifications";
+import { maybeIssueReferralReward, grantBoostMonth } from "@/lib/referrals";
+import { boostState } from "@/lib/boost";
 import { recordSwipe, undoLastSwipe } from "@/lib/swipe";
 import { slugifySkill } from "@/lib/cv/vocabulary";
 import { getCvParser, type ParsedCv } from "@/lib/cv";
@@ -52,38 +54,6 @@ export async function refreshStrength(profileId: string) {
   await db.candidateProfile.update({ where: { id: profileId }, data: { strengthScore: score } });
   await maybeIssueReferralReward(p.userId, score);
   return score;
-}
-
-/**
- * A referral qualifies once the referee's profile crosses the matching
- * threshold. Signing up alone is not worth a reward (spec §3).
- */
-async function maybeIssueReferralReward(refereeUserId: string, score: number) {
-  if (score < MIN_STRENGTH_TO_MATCH) return;
-  const referral = await db.referral.findUnique({ where: { refereeId: refereeUserId } });
-  if (!referral || referral.rewardIssued) return;
-
-  const until = new Date();
-  until.setMonth(until.getMonth() + 1);
-
-  await db.referral.update({
-    where: { id: referral.id },
-    data: { status: "REWARDED", rewardIssued: true, qualifiedAt: new Date() },
-  });
-
-  for (const userId of [referral.referrerId, refereeUserId]) {
-    await db.candidateProfile.updateMany({
-      where: { userId },
-      data: { boostActive: true, boostUntil: until },
-    });
-    await notify({
-      userId,
-      type: "REFERRAL_REWARD",
-      title: "You earned a free month of Boost",
-      body: "Your referral qualified. Boost is on until " + until.toLocaleDateString() + ".",
-      href: "/candidate/referrals",
-    });
-  }
 }
 
 // ------------------------------------------------------------ profile
@@ -152,7 +122,7 @@ export async function saveDiscovery(_: ActionState, formData: FormData): Promise
   const d = parsed.data;
 
   const current = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
-  const boosted = current.boostActive && (!current.boostUntil || current.boostUntil > new Date());
+  const boosted = boostState(current).active;
   const limit = desiredRoleLimit(boosted);
   const desiredRoles = [...new Set(formData.getAll("desiredRoles").map(String).filter(Boolean))];
   if (desiredRoles.length > limit) {
@@ -236,19 +206,38 @@ export async function setPrivacy(formData: FormData) {
   revalidatePath("/candidate/settings");
 }
 
+/**
+ * Turn Boost on or off.
+ *
+ * Turning it on adds a month to whatever is already on the clock rather than
+ * replacing it, so buying while a referral month is running gives you both.
+ * Turning it off ends it now: the settings card asks before doing that,
+ * because the remaining days do not come back.
+ */
 export async function toggleBoost() {
   if (!flags.candidateBoost) return;
   const { profileId, user } = await requireCandidate();
   const current = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
-  const next = !current.boostActive;
-  const until = new Date();
-  until.setMonth(until.getMonth() + 1);
-  await db.candidateProfile.update({
-    where: { id: profileId },
-    data: { boostActive: next, boostUntil: next ? until : null },
+  const turningOn = !boostState(current).active;
+
+  if (turningOn) {
+    await grantBoostMonth(user.id);
+  } else {
+    await db.candidateProfile.update({
+      where: { id: profileId },
+      data: { boostActive: false, boostUntil: null },
+    });
+  }
+
+  await audit({
+    actorId: user.id,
+    action: turningOn ? "boost.enable" : "boost.disable",
+    entityType: "CandidateProfile",
+    entityId: profileId,
   });
-  await audit({ actorId: user.id, action: next ? "boost.enable" : "boost.disable", entityType: "CandidateProfile", entityId: profileId });
   revalidatePath("/candidate/settings");
+  revalidatePath("/candidate/referrals");
+  revalidatePath("/candidate/discover");
 }
 
 // ------------------------------------------------------------ sub-entities
