@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { toggleBoost } from "../actions";
 import { Button } from "@/components/ui";
 import { BOOST_BENEFITS } from "@/lib/boost-benefits";
+import { Heart } from "@/components/heart";
 
 /**
  * The one card on the page trying to sell you something, and it looks like it.
@@ -73,9 +74,7 @@ export function BoostCard({
               <p className="mt-2 text-sm text-white/70">Runs until {until.toLocaleDateString()}.</p>
             ) : null}
           </div>
-          <span aria-hidden className="text-3xl leading-none">
-            ♥
-          </span>
+          <Heart size={30} className="mt-1 shrink-0" />
         </div>
 
         {asking ? (

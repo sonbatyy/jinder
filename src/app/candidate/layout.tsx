@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AppShell } from "@/components/app-shell";
 import { boostState } from "@/lib/boost";
+import { Heart } from "@/components/heart";
 
 export default async function CandidateLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -27,7 +28,14 @@ export default async function CandidateLayout({ children }: { children: React.Re
       unread={unread}
       userLabel={profile.fullName}
       userSub={`Profile ${profile.strengthScore}% complete`}
-      userTag={boost.active ? `♥ Boost · ${boost.daysLeft}d left` : undefined}
+      userTag={
+        boost.active ? (
+          <>
+            <Heart size={12} className="mr-1" />
+            Boost · {boost.daysLeft}d left
+          </>
+        ) : undefined
+      }
       nav={[
         { href: "/candidate/discover", label: "Discover" },
         { href: "/candidate/matches", label: "Matches", badge: matchCount },

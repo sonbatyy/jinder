@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardHeader } from "@/components/ui";
 import { VIEW_WINDOW_DAYS } from "@/lib/boost-benefits";
 import type { ProfileViewSummary } from "@/lib/profile-views";
+import { Heart } from "@/components/heart";
 
 /**
  * Who read your profile, in the last month.
@@ -68,7 +69,8 @@ export function ProfileViewsCard({
             ) : (
               <div className="mt-5 rounded-xl border border-[var(--accent)]/25 bg-accent-soft p-4 text-left">
                 <p className="text-sm font-semibold text-accent">
-                  ♥ Boost shows you which {views.companies === 1 ? "company" : "companies"}
+                  <Heart size={15} className="mr-1.5" />
+                  Boost shows you which {views.companies === 1 ? "company" : "companies"}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   You can see that it is happening. Boost tells you who, which role they were

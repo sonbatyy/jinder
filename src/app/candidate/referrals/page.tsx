@@ -7,6 +7,7 @@ import { CopyField } from "@/components/copy-field";
 import { boostState } from "@/lib/boost";
 import { joinedViaReferral, referralProgress } from "@/lib/referrals";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
+import { Heart } from "@/components/heart";
 
 export const metadata: Metadata = { title: "Referrals" };
 
@@ -39,7 +40,8 @@ export default async function ReferralsPage() {
       {boost.active ? (
         <div className="rounded-2xl border border-[var(--accent)]/30 bg-accent-soft px-5 py-4">
           <p className="font-semibold text-accent">
-            ♥ Boost is on, {boost.daysLeft} day{boost.daysLeft === 1 ? "" : "s"} left
+            <Heart size={15} className="mr-1.5" />
+            Boost is on, {boost.daysLeft} day{boost.daysLeft === 1 ? "" : "s"} left
           </p>
           <p className="mt-0.5 text-sm text-muted">
             {boost.until ? `Runs until ${boost.until.toLocaleDateString()}. ` : ""}

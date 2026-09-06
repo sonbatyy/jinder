@@ -8,6 +8,7 @@ import { swipeRole, undoMySwipe } from "../actions";
 import { MatchExplanation } from "@/components/match-explanation";
 import { Alert, Badge, Button, Card, ScoreRing } from "@/components/ui";
 import type { MatchScore } from "@/lib/matching/types";
+import { Heart } from "@/components/heart";
 
 export type RoleCardData = {
   id: string;
@@ -170,7 +171,8 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
           disabled={pending || !canLike}
           aria-label="Express interest in this role"
         >
-          ♥ Interested
+          <Heart size={15} />
+          Interested
         </Button>
       </div>
       <p className="mt-3 text-center text-xs text-faint">

@@ -5,7 +5,12 @@
 export type StrengthInput = {
   headline: string;
   bio: string;
-  photoUrl: string | null;
+  /**
+   * True when there is a photo, from either the uploaded document or the
+   * legacy URL column. It used to be the URL alone, which meant uploading a
+   * photo, the only way to add one, never earned its points.
+   */
+  hasPhoto: boolean;
   location: string;
   seniority: unknown | null;
   salaryMin: number | null;
@@ -28,7 +33,7 @@ type Rule = {
 const RULES: Rule[] = [
   { key: "headline", points: 12, label: "Write a headline", met: (p) => p.headline.trim().length >= 10 },
   { key: "bio", points: 10, label: "Add a short bio", met: (p) => p.bio.trim().length >= 80 },
-  { key: "photo", points: 8, label: "Upload a photo", met: (p) => !!p.photoUrl },
+  { key: "photo", points: 8, label: "Upload a photo", met: (p) => p.hasPhoto },
   { key: "location", points: 6, label: "Set your location", met: (p) => p.location.trim().length > 1 },
   { key: "seniority", points: 8, label: "State your seniority", met: (p) => p.seniority != null },
   { key: "salary", points: 6, label: "Set a salary expectation", met: (p) => p.salaryMin != null },

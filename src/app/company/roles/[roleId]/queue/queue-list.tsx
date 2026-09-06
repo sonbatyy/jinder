@@ -8,6 +8,7 @@ import { HIRING_STEPS, stepOf } from "@/lib/hiring-steps";
 import type { MatchScore } from "@/lib/matching/types";
 import type { PublicCandidate } from "@/lib/queries";
 import type { PipelineStage } from "@prisma/client";
+import { Heart } from "@/components/heart";
 
 export type QueueItem = {
   candidate: PublicCandidate;
@@ -108,7 +109,12 @@ export function QueueList({
               badges={
                 <>
                   {item.boosted ? <Badge tone="brand">boosted</Badge> : null}
-                  {item.likedYou ? <Badge tone="ok">♥ liked this role</Badge> : null}
+                  {item.likedYou ? (
+                    <Badge tone="ok">
+                      <Heart size={11} className="mr-1" />
+                      liked this role
+                    </Badge>
+                  ) : null}
                   {item.matched ? <Badge tone="ok">matched</Badge> : null}
                   {item.roleTitle ? <Badge tone="trust">for {item.roleTitle}</Badge> : null}
                   {item.shortlisted ? <Badge tone="accent">shortlisted</Badge> : null}
@@ -191,7 +197,8 @@ export function QueueList({
                             disabled={pending || !!decision}
                             onClick={() => act(item.candidate.id, "RIGHT", undefined, cardRole)}
                           >
-                            ♥ Interested
+                            <Heart size={15} />
+                            Interested
                           </Button>
                         </>
                       ) : null}

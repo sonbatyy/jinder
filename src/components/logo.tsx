@@ -1,4 +1,5 @@
 import { clsx } from "clsx";
+import { HEART_PATH } from "@/components/heart";
 
 /**
  * A heart on a rose tile, with a blush card peeking out behind it
@@ -12,10 +13,10 @@ export function Logo({ className, mark = true }: { className?: string; mark?: bo
         <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden className="shrink-0">
           <rect x="10" y="6" width="48" height="48" rx="13" fill="var(--blush)" />
           <rect x="4" y="10" width="48" height="48" rx="13" fill="var(--accent)" />
-          <path
-            d="M28 46S15.5 38.6 15.5 30.6c0-4.2 3.3-7.6 7.3-7.6 2.3 0 4.5 1.1 5.8 2.9 1.3-1.8 3.5-2.9 5.8-2.9 4 0 7.3 3.4 7.3 7.6C41.7 38.6 28 46 28 46Z"
-            fill="#ffffff"
-          />
+          {/* The same path the Heart component draws, scaled into this box. */}
+          <g transform="translate(9.6 16.7) scale(1.51)">
+            <path d={HEART_PATH} fill="#ffffff" />
+          </g>
         </svg>
       ) : null}
       <span className="text-lg">jinder</span>

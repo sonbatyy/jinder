@@ -11,6 +11,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:accounts": "tsx prisma/demo-accounts.ts",
+    "db:rescore": "tsx prisma/rescore.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
     "typecheck": "tsc --noEmit",

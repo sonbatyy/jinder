@@ -535,7 +535,7 @@ async function main() {
     const { score } = computeStrength({
       headline: profile.headline,
       bio: profile.bio,
-      photoUrl: profile.photoUrl,
+      hasPhoto: !!profile.photoUrl,
       location: profile.location,
       seniority: profile.seniority,
       salaryMin: profile.salaryMin,

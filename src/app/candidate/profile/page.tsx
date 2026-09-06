@@ -22,6 +22,7 @@ import {
   removeSkill,
 } from "../actions";
 import { RepeaterSection } from "./repeaters";
+import { LANGUAGE_LEVELS, LANGUAGE_LEVEL_LABELS } from "@/lib/languages";
 import { ReferralBanner } from "@/components/referral-banner";
 import { pendingReferralFor } from "@/lib/referrals";
 import { ProfileViewsCard } from "@/components/profile-views-card";
@@ -62,7 +63,7 @@ export default async function ProfilePage() {
   const strength = computeStrength({
     headline: profile.headline,
     bio: profile.bio,
-    photoUrl: docs.photo ? `/api/documents/${docs.photo.id}` : null,
+    hasPhoto: !!docs.photo || !!profile.photoUrl,
     location: profile.location,
     seniority: profile.seniority,
     salaryMin: profile.salaryMin,
@@ -171,7 +172,7 @@ export default async function ProfilePage() {
           fields={[
             { name: "title", label: "Job title", required: true, placeholder: "Senior Product Manager" },
             { name: "company", label: "Company", required: true, placeholder: "Northwind" },
-            { name: "location", label: "Location", placeholder: "Paris, France" },
+            { name: "location", label: "Location", type: "location" },
             { name: "startDate", label: "Start date", type: "date", required: true },
             { name: "endDate", label: "End date", type: "date" },
             { name: "current", label: "I still work here", type: "checkbox" },
@@ -245,12 +246,13 @@ export default async function ProfilePage() {
             body: "",
           }))}
           fields={[
-            { name: "name", label: "Language", required: true, placeholder: "French" },
+            { name: "name", label: "Language", type: "language", required: true, placeholder: "Start typing a language" },
             {
               name: "level",
-              label: "Level",
+              label: "How well you speak it",
               type: "select",
-              options: ["A1", "A2", "B1", "B2", "C1", "C2", "NATIVE"],
+              options: [...LANGUAGE_LEVELS],
+              labels: LANGUAGE_LEVEL_LABELS,
             },
           ]}
         />

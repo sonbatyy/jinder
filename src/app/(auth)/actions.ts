@@ -82,7 +82,7 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
   const strength = computeStrength({
     headline: "",
     bio: "",
-    photoUrl: null,
+    hasPhoto: false,
     location: "",
     seniority: null,
     salaryMin: null,

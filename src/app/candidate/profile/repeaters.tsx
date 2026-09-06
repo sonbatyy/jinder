@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import { Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
+import { LocationInput } from "@/components/location-input";
+import { Combobox } from "@/components/combobox";
+import { searchLanguages } from "@/lib/languages";
 
 export type RepeaterField = {
   name: string;
   label: string;
   hint?: string;
-  type?: "text" | "date" | "number" | "url" | "textarea" | "checkbox" | "select";
+  type?: "text" | "date" | "number" | "url" | "textarea" | "checkbox" | "select" | "location" | "language";
   placeholder?: string;
   required?: boolean;
   options?: string[];
+  /** Labels for a select, keyed by option value. Falls back to the value. */
+  labels?: Record<string, string>;
 };
 
 export type RepeaterItem = {
@@ -73,11 +78,21 @@ export function RepeaterSection({
                 <Field label={f.label} required={f.required} hint={f.hint}>
                   {f.type === "textarea" ? (
                     <Textarea name={f.name} placeholder={f.placeholder} rows={3} />
+                  ) : f.type === "location" ? (
+                    <LocationInput name={f.name} placeholder={f.placeholder} required={f.required} />
+                  ) : f.type === "language" ? (
+                    <Combobox
+                      name={f.name}
+                      search={searchLanguages}
+                      splitOn={null}
+                      placeholder={f.placeholder}
+                      required={f.required}
+                    />
                   ) : f.type === "select" ? (
                     <Select name={f.name} defaultValue={f.options?.[3]}>
                       {f.options?.map((o) => (
                         <option key={o} value={o}>
-                          {o}
+                          {f.labels?.[o] ?? o}
                         </option>
                       ))}
                     </Select>

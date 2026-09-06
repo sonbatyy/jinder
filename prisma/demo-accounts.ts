@@ -227,7 +227,7 @@ async function main() {
       headline: profile.headline,
       bio: profile.bio,
       location: profile.location,
-      photoUrl: profile.photoUrl,
+      hasPhoto: !!profile.photoUrl,
       seniority: profile.seniority,
       salaryMin: profile.salaryMin,
       desiredRoles: profile.desiredRoles,

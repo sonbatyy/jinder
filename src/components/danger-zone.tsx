@@ -6,6 +6,7 @@ import { deleteMyAccount } from "@/lib/privacy-actions";
 import { setHidden } from "@/app/candidate/actions";
 import { logOut } from "@/app/(auth)/actions";
 import { Alert, Button, Input } from "@/components/ui";
+import { Heart } from "@/components/heart";
 
 /**
  * The bottom of the settings page, in the order a phone app puts it: the
@@ -77,11 +78,8 @@ export function DangerZone({ hidden }: { hidden: boolean }) {
             className="w-full max-w-md overflow-hidden rounded-3xl bg-surface text-center shadow-[var(--shadow-pop)]"
           >
             <div className="px-7 pb-2 pt-8">
-              <p
-                aria-hidden
-                className="mx-auto grid size-14 place-items-center rounded-full bg-accent-soft text-2xl text-accent"
-              >
-                ♥
+              <p className="mx-auto grid size-14 place-items-center rounded-full bg-accent-soft text-accent">
+                <Heart size={26} />
               </p>
               <h2 className="mt-4 text-xl font-semibold tracking-tight">
                 {hidden ? "Delete your account?" : "You can hide instead"}

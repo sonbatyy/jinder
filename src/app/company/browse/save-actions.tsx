@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { clsx } from "clsx";
 import { addSavedToRole, saveCandidate } from "@/app/company/actions";
 import { Button } from "@/components/ui";
+import { Heart } from "@/components/heart";
 
 /**
  * What you can do with somebody when no role is selected.
@@ -46,7 +47,8 @@ export function SaveActions({
           })
         }
       >
-        {isSaved ? "♥ Saved" : "♡ Save"}
+        <Heart size={15} filled={isSaved} className="mr-1.5" />
+        {isSaved ? "Saved" : "Save"}
       </Button>
 
       {roles.length ? (

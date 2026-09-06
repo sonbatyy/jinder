@@ -19,13 +19,22 @@ export type ProfileFormValues = {
 export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
   const [state, action, pending] = useActionState(saveProfile, initial);
 
+  /*
+    Every field here is uncontrolled, and React does not re-apply defaultValue
+    to a mounted input. So after a save the server sent the new values and the
+    boxes kept the old ones, which made a saved change look like a failed one:
+    pick Senior, save, watch it go back to Mid. It had saved every time.
+    Keying the form on the values it was given remounts it when they change.
+  */
+  const key = JSON.stringify(profile);
+
   return (
     <Card>
       <CardHeader
         title="The basics"
         description="Who you are. What you are open to is in settings, because those two change at completely different speeds."
       />
-      <form action={action} className="space-y-4 p-5">
+      <form key={key} action={action} className="space-y-4 p-5">
         {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
         {state.ok ? <Alert tone="ok">{state.ok}</Alert> : null}
 

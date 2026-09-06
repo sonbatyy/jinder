@@ -32,14 +32,19 @@ export async function refreshStrength(profileId: string) {
           certifications: true,
           languages: true,
           links: true,
+          // Photos live as documents. Counting the old photoUrl column alone
+          // meant the stored score was eight points below the one the profile
+          // page showed, and the stored one is what gates matching.
+          documents: true,
         },
       },
+      documents: { where: { kind: "PHOTO" }, select: { id: true }, take: 1 },
     },
   });
   const { score } = computeStrength({
     headline: p.headline,
     bio: p.bio,
-    photoUrl: p.photoUrl,
+    hasPhoto: p.documents.length > 0 || !!p.photoUrl,
     location: p.location,
     seniority: p.seniority,
     salaryMin: p.salaryMin,

@@ -24,7 +24,7 @@ export function AppShell({
   userLabel: string;
   userSub?: string;
   /** A short pill beside the name, for a state that is true on every page. */
-  userTag?: string;
+  userTag?: React.ReactNode;
   unread: number;
   children: React.ReactNode;
 }) {

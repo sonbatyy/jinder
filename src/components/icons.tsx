@@ -1,3 +1,4 @@
+import { HEART_PATH } from "@/components/heart";
 /**
  * Small stroke icons, drawn inline so there is no icon package to ship.
  *
@@ -8,9 +9,7 @@
  */
 const PATHS: Record<string, React.ReactNode> = {
   /** Matching. The only place a heart belongs. */
-  heart: (
-    <path d="M12 20.3S3.9 15.2 3.9 9.6C3.9 6.6 6.3 4.2 9.2 4.2c1.5 0 2.9.6 3.9 1.7a5.2 5.2 0 0 1 3.9-1.7c2.9 0 5.3 2.4 5.3 5.4 0 5.6-8.1 10.7-8.1 10.7Z" />
-  ),
+  heart: <path d={HEART_PATH} />,
   /** A profile: one person. */
   profile: (
     <>

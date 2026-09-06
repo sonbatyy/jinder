@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { Meter } from "@/components/ui";
+import { Heart } from "@/components/heart";
 
 /**
  * Shown to the person who was referred, while the reward is still pending.
  *
  * They are the only one who can unlock it, and before this they were the one
- * person never told it existed. It names who referred them, what is left, and
- * links straight at the thing that moves the number.
+ * person never told it existed. It names who referred them and what is left.
  */
 export function ReferralBanner({
   referrerName,
@@ -21,9 +20,14 @@ export function ReferralBanner({
 }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-[var(--accent)]/30 bg-accent-soft">
+      {/*
+        No button. This sits at the top of the profile page, which is the thing
+        it would have sent you to, so it says what is left and gets out of the
+        way rather than pointing at the page you are already on.
+      */}
       <div className="flex flex-wrap items-start gap-4 p-5">
-        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-lg text-white">
-          ♥
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-white">
+          <Heart size={18} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-accent">
@@ -37,12 +41,6 @@ export function ReferralBanner({
             <Meter value={Math.round((score / needed) * 100)} tone="brand" />
           </div>
         </div>
-        <Link
-          href="/candidate/profile"
-          className="shrink-0 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"
-        >
-          Finish my profile
-        </Link>
       </div>
     </div>
   );

@@ -164,7 +164,7 @@ export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
               name="salaryCurrency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="w-32"
+              wrapperClassName="w-32"
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
