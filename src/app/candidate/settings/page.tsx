@@ -48,7 +48,6 @@ export default async function CandidateSettingsPage() {
           until={boost.until}
           daysLeft={boost.daysLeft}
           price={CANDIDATE_BOOST_PRICE}
-          limit={desiredRoleLimit(true)}
         />
       ) : null}
 

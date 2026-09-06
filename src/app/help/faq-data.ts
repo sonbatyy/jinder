@@ -199,12 +199,12 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "candidate",
         q: "What does Boost actually do?",
-        a: "It places your likes at the top of the recruiter's queue for roles you swiped right on. It changes your position in the queue, never whether you match and never your score, and the recruiter still sees your real score alongside everyone else's.",
+        a: "Three things. It shows you which companies opened your profile, which role they were filling and when, where the free version only tells you how many did. It lets you look for five job titles at once instead of one, so you reach every queue you fit. And it places your likes at the top of the recruiter's queue for roles you swiped right on. It changes where you sit and what you can see, never whether you match and never your score, and the recruiter still sees your real score alongside everyone else's.",
       },
       {
         audience: "candidate",
         q: "How does the referral reward work?",
-        a: "You get a personal code and an invite link. When somebody signs up with it and gets their profile past the 50 percent matching threshold, you both get a free month of Boost. The reward is tied to them genuinely being on the platform rather than to the signup itself.",
+        a: "You get a personal code and an invite link. When somebody signs up with it and gets their profile past the 50 percent matching threshold, you both get a free month of Boost, added on the end of any month you already have rather than replacing it. The reward is tied to them genuinely being on the platform rather than to the signup itself, so both sides can see the progress: they get a banner on their profile showing how far off they are, and you see the same number next to their name on your referrals page.",
       },
       {
         audience: "company",

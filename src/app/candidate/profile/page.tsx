@@ -24,6 +24,9 @@ import {
 import { RepeaterSection } from "./repeaters";
 import { ReferralBanner } from "@/components/referral-banner";
 import { pendingReferralFor } from "@/lib/referrals";
+import { ProfileViewsCard } from "@/components/profile-views-card";
+import { profileViewsFor } from "@/lib/profile-views";
+import { boostState } from "@/lib/boost";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -36,6 +39,8 @@ export default async function ProfilePage() {
 
 
   const referral = await pendingReferralFor(user.id, profile.strengthScore);
+  const boost = boostState(profile);
+  const views = await profileViewsFor(profileId, boost.active);
 
   const documents = await db.candidateDocument.findMany({
     where: { profileId },
@@ -80,6 +85,8 @@ export default async function ProfilePage() {
         />
 
         {referral ? <ReferralBanner {...referral} /> : null}
+
+        <ProfileViewsCard views={views} boosted={boost.active} />
 
         <ProfileUploads
           fullName={profile.fullName}

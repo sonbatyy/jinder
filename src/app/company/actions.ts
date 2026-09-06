@@ -12,6 +12,8 @@ import { slugifySkill } from "@/lib/cv/vocabulary";
 import { randomBytes } from "node:crypto";
 import { PLANS } from "@/lib/plans";
 import { roleAllowance } from "@/lib/role-limits";
+import { boostState } from "@/lib/boost";
+import { notify } from "@/lib/notifications";
 import type { BillingPlan, CompanyRole, PipelineStage, RemotePref, Seniority } from "@prisma/client";
 
 export type ActionState = { error?: string; ok?: string };
@@ -443,6 +445,25 @@ export async function recordProfileView(roleId: string, candidateId: string) {
   });
   if (recent) return;
   await db.profileView.create({ data: { roleId, candidateId } });
+
+  // The candidate is told it happened either way. Who it was is the part Boost
+  // pays for, so the free version says the true thing without naming anybody.
+  const candidate = await db.candidateProfile.findUnique({
+    where: { id: candidateId },
+    select: { userId: true, boostActive: true, boostUntil: true },
+  });
+  if (!candidate) return;
+
+  const boosted = boostState(candidate).active;
+  await notify({
+    userId: candidate.userId,
+    type: "VIEWED_BY_EMPLOYER",
+    title: boosted ? `${ctx.company.name} read your profile` : "A company read your profile",
+    body: boosted
+      ? `They are hiring for ${role.title}.`
+      : "Boost shows you which company, and which role they were filling.",
+    href: "/candidate/profile",
+  });
 }
 
 // ------------------------------------------------------------ billing (stub)

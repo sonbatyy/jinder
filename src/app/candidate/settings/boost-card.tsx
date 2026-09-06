@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { motion } from "motion/react";
 import { toggleBoost } from "../actions";
 import { Button } from "@/components/ui";
+import { BOOST_BENEFITS } from "@/lib/boost-benefits";
 
 /**
  * The one card on the page trying to sell you something, and it looks like it.
@@ -17,13 +18,11 @@ export function BoostCard({
   until,
   daysLeft,
   price,
-  limit,
 }: {
   active: boolean;
   until: Date | null;
   daysLeft: number;
   price: number;
-  limit: number;
 }) {
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -46,9 +45,29 @@ export function BoostCard({
               Be seen by more of the right people
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-white/85">
-              Look for {limit} job titles at once instead of one, and your likes sit at the top of the
-              queue a company works through. It changes where you sit, never whether you match:
-              companies still see your score and can reorder at any time.
+              {active
+                ? "Three things work differently while this is on."
+                : "Three things work differently, for €" + price + " a month."}
+            </p>
+
+            {/* The difference, itemised, rather than a paragraph you cannot check. */}
+            <ul className="mt-4 space-y-2.5">
+              {BOOST_BENEFITS.map((b) => (
+                <li key={b.title} className="flex gap-2.5 text-sm leading-relaxed">
+                  <span aria-hidden className="mt-px shrink-0 text-white/70">
+                    {active ? "✓" : "○"}
+                  </span>
+                  <span>
+                    <span className="font-semibold">{b.title}: </span>
+                    <span className="text-white/85">{b.boosted}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-3 text-xs leading-relaxed text-white/60">
+              It changes where you sit and what you can see, never whether you match. Companies
+              still see your score and can reorder at any time.
             </p>
             {active && until ? (
               <p className="mt-2 text-sm text-white/70">Runs until {until.toLocaleDateString()}.</p>

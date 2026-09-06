@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireCandidate } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Badge, Card, CardHeader, EmptyState, Meter, PageHeader } from "@/components/ui";
 import { CopyField } from "@/components/copy-field";
 import { boostState } from "@/lib/boost";
-import { referralProgress } from "@/lib/referrals";
+import { joinedViaReferral, referralProgress } from "@/lib/referrals";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
 
 export const metadata: Metadata = { title: "Referrals" };
@@ -25,6 +26,8 @@ export default async function ReferralsPage() {
 
   const rewarded = referrals.filter((r) => r.rewardIssued).length;
   const boost = boostState(profile);
+  const joinedVia = await joinedViaReferral(user.id);
+  const progress = referralProgress(profile.strengthScore);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -43,6 +46,44 @@ export default async function ReferralsPage() {
             Every month you earn here is added on the end, never instead of.
           </p>
         </div>
+      ) : null}
+
+      {/*
+        Your own side of a referral. Without this a new account, which is
+        exactly who arrives with a code, opened this page and saw nothing at
+        all, because the list only ever showed referrals you had sent.
+      */}
+      {joinedVia ? (
+        <Card>
+          <CardHeader
+            title="How you joined"
+            description={`You signed up with ${joinedVia.referrerName}'s code.`}
+          />
+          <div className="p-5">
+            {joinedVia.earned ? (
+              <p className="text-sm text-muted">
+                You both earned a month of Boost when your profile cleared {progress.needed}%. Nothing
+                left to do here.
+              </p>
+            ) : (
+              <>
+                <p className="text-sm text-muted">
+                  When your profile reaches {progress.needed}%, you and {joinedVia.referrerName} each
+                  get a free month of Boost. You are at {progress.score}%.
+                </p>
+                <div className="mt-3 max-w-sm">
+                  <Meter value={Math.round((progress.score / progress.needed) * 100)} tone="brand" />
+                </div>
+                <Link
+                  href="/candidate/profile"
+                  className="mt-4 inline-block rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Finish my profile
+                </Link>
+              </>
+            )}
+          </div>
+        </Card>
       ) : null}
 
       <Card>

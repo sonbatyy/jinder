@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { shortlistCandidate, swipeCandidate, undoQueueSwipe } from "@/app/company/actions";
+import { recordProfileView, shortlistCandidate, swipeCandidate, undoQueueSwipe } from "@/app/company/actions";
 import { CandidateCard } from "@/components/candidate-card";
 import { Alert, Badge, Button } from "@/components/ui";
 import { HIRING_STEPS, stepOf } from "@/lib/hiring-steps";
@@ -148,7 +148,14 @@ export function QueueList({
                       <Button
                         tone="neutral"
                         size="sm"
-                        onClick={() => setExpandedId(expanded ? null : item.candidate.id)}
+                        onClick={() => {
+                          const opening = !expanded;
+                          setExpandedId(opening ? item.candidate.id : null);
+                          // Opening the full profile is the read the candidate
+                          // is told about. The action rate limits itself, so
+                          // reopening the same card is not a second view.
+                          if (opening) void recordProfileView(cardRole, item.candidate.id);
+                        }}
                       >
                         {expanded ? "Less" : "Full profile"}
                       </Button>

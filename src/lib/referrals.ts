@@ -105,3 +105,28 @@ export async function pendingReferralFor(userId: string, strengthScore: number) 
     ...referralProgress(strengthScore),
   };
 }
+
+/**
+ * The referral this person was signed up under, whatever state it is in.
+ *
+ * Separate from pendingReferralFor, which stops once it is earned because the
+ * banner should. The referrals page wants it either way: signing up with
+ * somebody's code is half of a referral, and showing only the half you sent
+ * meant a brand new account looked at that page and saw nothing at all.
+ */
+export async function joinedViaReferral(userId: string) {
+  const referral = await db.referral.findUnique({
+    where: { refereeId: userId },
+    include: {
+      referrer: { select: { candidateProfile: { select: { fullName: true } } } },
+    },
+  });
+  if (!referral) return null;
+
+  return {
+    referrerName: referral.referrer?.candidateProfile?.fullName ?? "Somebody",
+    code: referral.code,
+    earned: referral.rewardIssued,
+    joinedAt: referral.createdAt,
+  };
+}
