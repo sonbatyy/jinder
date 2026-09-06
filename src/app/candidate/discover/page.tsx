@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireCandidate } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { getRoleDeck } from "@/lib/queries";
+import { getRoleDeck, companyLogo } from "@/lib/queries";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
 import { Alert, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { SwipeDeck } from "./swipe-deck";
@@ -26,7 +26,7 @@ export default async function DiscoverPage() {
     description: role.description,
     company: {
       name: role.company.name,
-      logoUrl: role.company.logoUrl,
+      logoUrl: companyLogo(role.company),
       description: role.company.description,
       culture: role.company.culture,
       benefits: role.company.benefits,

@@ -338,6 +338,8 @@ export type PublicCandidate = {
   certifications: { name: string; issuer: string; verified: boolean }[];
   languages: { name: string; level: string }[];
   links: { label: string; url: string }[];
+  /** Hidden with the rest of the identifying detail while confidential. */
+  linkedinUrl: string | null;
 };
 
 /**
@@ -386,5 +388,20 @@ export function toPublicCandidate(c: FullCandidate, revealed: boolean): PublicCa
     })),
     languages: c.languages.map((l) => ({ name: l.name, level: l.level })),
     links: hide ? [] : c.links.map((l) => ({ label: l.label, url: l.url })),
+    linkedinUrl: hide ? null : c.linkedinUrl,
   };
+}
+
+/**
+ * Where a company's logo is served from.
+ *
+ * An uploaded one wins over the URL column, which is only still read so the
+ * seeded companies keep the marks they were given.
+ */
+export function companyLogo(company: {
+  id: string;
+  logoData?: Uint8Array | null;
+  logoUrl: string | null;
+}) {
+  return company.logoData ? `/api/company-logo/${company.id}` : company.logoUrl;
 }

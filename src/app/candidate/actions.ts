@@ -74,6 +74,13 @@ const profileSchema = z.object({
   bio: z.string().trim().max(2000).default(""),
   location: z.string().trim().max(120).default(""),
   seniority: z.enum(["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL"]).or(z.literal("")),
+  linkedinUrl: z
+    .string()
+    .trim()
+    .url("Your LinkedIn needs to be a full address, starting with https://")
+    .refine((v) => /linkedin\.com\//i.test(v), "That is not a LinkedIn address")
+    .or(z.literal(""))
+    .default(""),
 });
 
 export async function saveProfile(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -90,6 +97,7 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
       bio: d.bio,
       location: d.location,
       seniority: d.seniority ? (d.seniority as Seniority) : null,
+      linkedinUrl: d.linkedinUrl || null,
     },
   });
 

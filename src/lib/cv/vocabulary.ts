@@ -45,3 +45,21 @@ export function slugifySkill(name: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
+
+/**
+ * Ranked skill suggestions. Prefix beats contains, and an empty box shows the
+ * whole vocabulary, because the chevron is a request to see all of it.
+ */
+export function searchSkills(query: string, limit = 8): string[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return SKILL_VOCABULARY.slice(0, limit);
+
+  const startsWith: string[] = [];
+  const contains: string[] = [];
+  for (const name of SKILL_VOCABULARY) {
+    const lower = name.toLowerCase();
+    if (lower.startsWith(q)) startsWith.push(name);
+    else if (lower.includes(q)) contains.push(name);
+  }
+  return [...startsWith, ...contains].slice(0, limit);
+}

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { Badge, ButtonLink, Card, ScoreRing } from "@/components/ui";
@@ -23,103 +22,76 @@ export default async function LandingPage() {
       <PublicNav signedInAs={signedInAs ?? undefined} />
 
       <main className="flex-1">
-        <section className="mx-auto grid max-w-[1280px] items-center gap-12 px-6 py-16 lg:grid-cols-[1.05fr_0.95fr] lg:py-24">
+        {/*
+          The landing page says one thing, loudly, and then gets out of the way.
+          It used to carry three feature paragraphs, a four step walkthrough and
+          a closing pitch, which is a page nobody finishes: everything on it was
+          true and none of it was the point. The point is the card.
+        */}
+        <section className="mx-auto grid max-w-[1280px] items-center gap-14 px-6 py-20 lg:grid-cols-[1fr_0.85fr] lg:py-28">
           <div>
-            <Badge tone="brand">Quality over quantity</Badge>
-            <h1 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">
-              Swipe your way to the right hire.
+            <Badge tone="brand">No applications. Ever.</Badge>
+            <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+              Swipe your way
+              <br />
+              to the right hire.
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
-              Candidates build one rich professional profile. Every open position gets its own account
-              and sees only the people who actually fit it, ranked, explained, and always overridable.
-              Mutual interest opens a chat.
+            <p className="mt-6 max-w-lg text-xl leading-relaxed text-muted">
+              Both sides have to say yes. That is the whole product.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/for-candidates" size="lg">
+            <div className="mt-9 flex flex-wrap gap-3">
+              <ButtonLink href="/signup" size="lg">
                 I am looking for a job
               </ButtonLink>
               <ButtonLink href="/for-companies" tone="neutral" size="lg">
                 I am hiring
               </ButtonLink>
             </div>
-            <p className="mt-4 text-xs text-faint">
-              Free forever for candidates. Companies start on a three seat plan.
+            <p className="mt-4 text-sm text-faint">
+              Free for candidates, always. Free for one job on the company side.
             </p>
           </div>
 
           <HeroCard />
         </section>
 
-        <section className="border-y border-border">
-          <div className="mx-auto grid max-w-[1280px] gap-8 px-6 py-16 md:grid-cols-3">
+        <section className="border-t border-border bg-surface-2">
+          <div className="mx-auto grid max-w-[1280px] gap-10 px-6 py-16 sm:grid-cols-3">
             {[
-              {
-                href: "/for-companies",
-                title: "A role account per position",
-                body: "Not one company inbox for everything. Each open role gets its own queue, its own requirements, and its own shortlist, so a ServiceNow developer never lands in the PM pile.",
-              },
-              {
-                href: "/for-companies",
-                title: "Ranked, and it shows its work",
-                body: "Every candidate carries a match score with the matched skills and the gaps spelled out. Sort it your way, ignore it, or see everyone. Nobody is ever rejected automatically.",
-              },
-              {
-                href: "/for-candidates",
-                title: "Look while employed",
-                body: "Confidential mode hides a candidate's name, photo and current employer until there's a mutual match. Skills and history stay visible so matching still works.",
-              },
-            ].map((f) => (
-              <div key={f.title}>
-                <h2 className="text-base font-semibold tracking-tight">{f.title}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-muted">{f.body}</p>
-                <Link
-                  href={f.href}
-                  className="mt-3 inline-block text-sm font-medium text-brand hover:underline"
-                >
-                  Read more
-                </Link>
+              { big: "0", small: "applications written, either side" },
+              { big: "1", small: "queue per job, never one shared inbox" },
+              { big: "100", small: "points of score, every one of them explained" },
+            ].map((s) => (
+              <div key={s.small}>
+                <p className="text-5xl font-semibold tracking-tight text-accent">{s.big}</p>
+                <p className="mt-2 max-w-[18rem] text-sm leading-relaxed text-muted">{s.small}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <section className="mx-auto max-w-[1280px] px-6 py-16">
-          <h2 className="text-2xl font-semibold tracking-tight">How it works</h2>
-          <ol className="mt-8 grid gap-4 md:grid-cols-4">
-            {[
-              { n: "01", t: "Build the profile", d: "Upload a CV and the profile fills itself in. Review, edit, and watch the strength meter climb." },
-              { n: "02", t: "Swipe both ways", d: "Candidates swipe on roles. Recruiters work a ranked queue per role. Undo is one tap away." },
-              { n: "03", t: "Match opens chat", d: "Mutual interest unlocks a conversation inside jinder. No cold outreach, no ghost inboxes." },
-              { n: "04", t: "Escalate", d: "Propose a video call or an in person meeting straight from the chat, and mark it done when you have decided." },
-            ].map((s) => (
-              <li key={s.n}>
-                <Card className="h-full p-5">
-                  <span className="font-mono text-xs text-brand">{s.n}</span>
-                  <h3 className="mt-2 font-semibold">{s.t}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{s.d}</p>
-                </Card>
-              </li>
-            ))}
-          </ol>
-        </section>
+        <section className="mx-auto max-w-[1280px] px-6 py-20">
+          <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+              A job is a queue.
+              <br />
+              <span className="text-muted">Not an inbox.</span>
+            </h2>
+            <p className="text-lg leading-relaxed text-muted">
+              Every open position gets its own account and sees only the people who fit it, ranked,
+              with the reasoning shown. A ServiceNow developer never lands in the product manager
+              pile, and nobody is ever rejected by a machine.
+            </p>
+          </div>
 
-        <section className="mx-auto max-w-[1280px] px-6 pb-20">
-          <Card className="flex flex-wrap items-center justify-between gap-6 p-8">
-            <div>
-              <h2 className="text-xl font-semibold tracking-tight">Ready to see your queue?</h2>
-              <p className="mt-1 text-sm text-muted">
-                Create an account in under a minute. Demo data included.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <ButtonLink href="/signup" size="lg">
-                Create your account
-              </ButtonLink>
-              <ButtonLink href="/help" tone="neutral" size="lg">
-                Read the help centre
-              </ButtonLink>
-            </div>
-          </Card>
+          <div className="mt-12 flex flex-wrap gap-3">
+            <ButtonLink href="/for-candidates" tone="neutral">
+              How it works for candidates
+            </ButtonLink>
+            <ButtonLink href="/for-companies" tone="neutral">
+              How it works for companies
+            </ButtonLink>
+          </div>
         </section>
       </main>
 

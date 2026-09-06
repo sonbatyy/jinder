@@ -1,25 +1,24 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireMembership, can } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { candidateInclude, getAllRolesQueue, getRoleQueue, toPublicCandidate } from "@/lib/queries";
-import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
+import { getAllRolesQueue, getRoleQueue, toPublicCandidate } from "@/lib/queries";
 import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
-import { CandidateCard } from "@/components/candidate-card";
-import { Badge, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
+import { canSearchEveryone, planById } from "@/lib/plans";
+import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { BrowseFilters, type BrowseMode } from "./filters";
-import { SaveActions } from "./save-actions";
-import { QueueList, type QueueItem } from "../roles/[roleId]/queue/queue-list";
-import type { Prisma } from "@prisma/client";
+import { BrowseSplit } from "./browse-split";
+import type { QueueItem } from "../roles/[roleId]/queue/queue-list";
 
 export const metadata: Metadata = { title: "Find candidates" };
 
 /**
- * Two ways to look for somebody, and nothing else on the page.
+ * One list, one person open beside it, two controls.
  *
- * Anyone is a plain search across every candidate. My roles scores people
- * against the jobs you are running, either all of them at once (each person
- * shown under whichever role suits them best) or one role at a time, with the
- * swipe actions that can actually produce a match.
+ * A job is a queue and a queue is what a plan buys, so the jobs you are running
+ * are the tabs across the top. Searching outside them is a bigger plan, because
+ * that is a different product: the queue does the work for you, the open search
+ * makes you do it yourself.
  */
 export default async function BrowsePage({
   searchParams,
@@ -27,246 +26,179 @@ export default async function BrowsePage({
   searchParams: Promise<{
     mode?: string;
     role?: string;
-    q?: string;
-    skills?: string;
-    location?: string;
-    seniority?: string;
-    remote?: string;
-    availability?: string;
-    workType?: string;
+    sort?: string;
+    keen?: string;
     everything?: string;
   }>;
 }) {
   const sp = await searchParams;
   const ctx = await requireMembership();
 
-  const roles = await db.role.findMany({
-    where: { companyId: ctx.company.id, kind: "ROLE", status: "OPEN" },
-    select: { id: true, title: true },
+  const allRoles = await db.role.findMany({
+    where: { companyId: ctx.company.id, kind: "ROLE" },
+    select: { id: true, title: true, status: true },
     orderBy: { createdAt: "desc" },
   });
+  const roles = allRoles.filter((r) => r.status === "OPEN");
 
-  const selected = sp.role && roles.some((r) => r.id === sp.role) ? sp.role : null;
-  // A role in the address bar means the roles mode, whatever the mode says.
-  const mode: BrowseMode = sp.mode === "roles" || selected ? "roles" : "anyone";
+  const openSearch = canSearchEveryone(ctx.company.plan);
+  const asked = sp.role ? allRoles.find((r) => r.id === sp.role) : undefined;
+  const selected = asked?.status === "OPEN" ? asked.id : null;
+  const mode: BrowseMode = sp.mode === "anyone" && openSearch ? "anyone" : "roles";
+
+  const sort = sp.sort === "newest" ? "newest" : "recommended";
+  const keenOnly = sp.keen === "1";
   const showEverything = sp.everything === "1";
   const canSwipe = can(ctx.role, "candidate.swipe");
 
-  // ------------------------------------------------------------- my roles
-  if (mode === "roles") {
-    if (roles.length === 0) {
-      const drafts = await db.role.count({
-        where: { companyId: ctx.company.id, kind: "ROLE", status: "DRAFT" },
-      });
-      return (
-        <div className="space-y-5">
-          <Header />
-          <BrowseFilters initial={sp} mode={mode} roles={roles} selectedRole={null} />
-          <EmptyState
-            icon="＋"
-            title={drafts > 0 ? "Your positions are still drafts" : "No open roles yet"}
-            description={
-              drafts > 0
-                ? `You named ${drafts} position${drafts === 1 ? "" : "s"} when you signed up. Add the requirements to one and open it, and this becomes a ranked queue of people who fit it.`
-                : "A role holds the requirements for one position, and it is what lets a yes from you become a match. Write one and this becomes a ranked queue."
-            }
-            action={
-              drafts > 0 ? (
-                <ButtonLink href="/company/roles">Finish a draft</ButtonLink>
-              ) : (
-                <ButtonLink href="/company/roles/new">Create a role</ButtonLink>
-              )
-            }
-          />
-        </div>
-      );
-    }
+  const bar = (hiddenCount = 0) => (
+    <BrowseFilters
+      initial={sp}
+      mode={mode}
+      roles={roles}
+      selectedRole={selected}
+      canSearchEveryone={openSearch}
+      sort={sp.sort}
+      keenOnly={keenOnly}
+      showEverything={showEverything}
+      hiddenCount={hiddenCount}
+    />
+  );
 
-    let items: QueueItem[] = [];
-    let hiddenCount = 0;
-    let summary = "";
-
-    if (selected) {
-      const queue = await getRoleQueue(selected, { fullPool: showEverything });
-      hiddenCount = queue.hiddenCount;
-      summary = `Ranked for ${queue.role.title}.`;
-      items = queue.entries.map((entry) => ({
-        candidate: toPublicCandidate(entry.candidate, entry.matched),
-        score: entry.score,
-        likedYou: !!entry.likedAt,
-        boosted: entry.boosted,
-        matched: entry.matched,
-        shortlisted: entry.card?.shortlisted ?? false,
-        stage: entry.card?.stage ?? null,
-      }));
-    } else {
-      const queue = await getAllRolesQueue(ctx.company.id, { fullPool: showEverything });
-      hiddenCount = queue.hiddenCount;
-      summary = `Scored against all ${roles.length} of your open roles, each person shown under the one they fit best.`;
-      items = queue.entries.map((entry) => ({
-        candidate: toPublicCandidate(entry.candidate, entry.matched),
-        score: entry.score,
-        likedYou: !!entry.likedAt,
-        boosted: entry.boosted,
-        matched: entry.matched,
-        shortlisted: entry.card?.shortlisted ?? false,
-        stage: entry.card?.stage ?? null,
-        roleId: entry.role.id,
-        roleTitle: entry.role.title,
-      }));
-    }
-
+  // A queue link from a job that is not open explains itself rather than
+  // silently dropping you into a different view.
+  if (asked && asked.status !== "OPEN") {
     return (
       <div className="space-y-5">
-        <Header />
-        <BrowseFilters
-          initial={sp}
-          mode={mode}
-          roles={roles}
-          selectedRole={selected}
-          showEverything={showEverything}
-          hiddenCount={hiddenCount}
+        <Header plan={planById(ctx.company.plan).name} />
+        {bar()}
+        <EmptyState
+          icon="◷"
+          title={`${asked.title} is ${asked.status.toLowerCase()}, so it has no queue`}
+          description="A job only receives candidates while it is open. Open it and this becomes a ranked list of the people who fit it."
+          action={<ButtonLink href={`/company/roles/${asked.id}`}>Open this job</ButtonLink>}
         />
-
-        <div>
-          <p className="text-sm text-muted">
-            {items.length} {items.length === 1 ? "person" : "people"}. {summary}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-faint">{RANKING_DISCLOSURE}</p>
-        </div>
-
-        {items.length === 0 ? (
-          <EmptyState
-            icon="◷"
-            title="Nobody here yet"
-            description={
-              hiddenCount > 0
-                ? `${hiddenCount} people sit below the bar your roles set. Tick show everyone and judge them yourself.`
-                : "No candidate clears these roles yet. Loosen a must have, or check back as new profiles arrive."
-            }
-          />
-        ) : (
-          <QueueList roleId={selected ?? roles[0].id} items={items} canSwipe={canSwipe} />
-        )}
       </div>
     );
   }
 
-  // --------------------------------------------------------------- anyone
-  const skillNames = (sp.skills ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  // Every view is scored against a job, so no open job means nothing to show.
+  if (roles.length === 0) {
+    const drafts = allRoles.filter((r) => r.status === "DRAFT").length;
+    return (
+      <div className="space-y-5">
+        <Header plan={planById(ctx.company.plan).name} />
+        {bar()}
+        <EmptyState
+          icon="＋"
+          title={drafts > 0 ? "Your jobs are still drafts" : "No open jobs yet"}
+          description={
+            drafts > 0
+              ? `You named ${drafts} job${drafts === 1 ? "" : "s"} when you signed up. Add the requirements to one and open it, and this becomes a ranked list of people who fit it.`
+              : "A job holds the requirements for one position, and it is what turns a yes from you into a match. Write one and this becomes a ranked list."
+          }
+          action={
+            <ButtonLink href={drafts > 0 ? "/company/roles" : "/company/roles/new"}>
+              {drafts > 0 ? "Finish a draft" : "Create a job"}
+            </ButtonLink>
+          }
+        />
+      </div>
+    );
+  }
 
-  const where: Prisma.CandidateProfileWhereInput = {
-    strengthScore: { gte: MIN_STRENGTH_TO_MATCH },
-    user: { status: "ACTIVE" },
-    ...(sp.availability ? { availability: sp.availability as never } : {}),
-    ...(sp.seniority ? { seniority: sp.seniority as never } : {}),
-    ...(sp.remote ? { remotePref: sp.remote as never } : {}),
-    ...(sp.workType ? { workTypes: { has: sp.workType as never } } : {}),
-    ...(sp.location ? { location: { contains: sp.location, mode: "insensitive" } } : {}),
-    ...(sp.q
-      ? {
-          OR: [
-            { headline: { contains: sp.q, mode: "insensitive" } },
-            { bio: { contains: sp.q, mode: "insensitive" } },
-            { desiredRoles: { has: sp.q } },
-            { experiences: { some: { title: { contains: sp.q, mode: "insensitive" } } } },
-          ],
-        }
-      : {}),
-    ...(skillNames.length
-      ? {
-          AND: skillNames.map((name) => ({
-            skills: { some: { skill: { name: { equals: name, mode: "insensitive" as const } } } },
-          })),
-        }
-      : {}),
-  };
+  let items: QueueItem[] = [];
+  let hiddenCount = 0;
+  let summary = "";
 
-  const browseRole = await db.role.findFirst({
-    where: { companyId: ctx.company.id, kind: "BROWSE" },
-    select: { id: true },
-  });
-  const savedCards = browseRole
-    ? await db.pipelineCard.findMany({
-        where: { roleId: browseRole.id, shortlisted: true },
-        select: { candidateId: true },
-      })
-    : [];
-  const savedIds = new Set(savedCards.map((c) => c.candidateId));
+  if (mode === "anyone") {
+    const queue = await getAllRolesQueue(ctx.company.id, { sort, fullPool: true });
+    summary = "Everybody on jinder who can be matched, scored against your closest job.";
+    items = toItems(queue.entries);
+  } else if (selected) {
+    const queue = await getRoleQueue(selected, { sort, fullPool: showEverything });
+    hiddenCount = queue.hiddenCount;
+    summary = `Ranked for ${queue.role.title}.`;
+    items = toItems(queue.entries);
+  } else {
+    const queue = await getAllRolesQueue(ctx.company.id, { sort, fullPool: showEverything });
+    hiddenCount = queue.hiddenCount;
+    summary = `Across all ${roles.length} of your open jobs, each person under the one they fit best.`;
+    items = toItems(queue.entries);
+  }
 
-  const [candidates, matched] = await Promise.all([
-    db.candidateProfile.findMany({
-      where,
-      include: candidateInclude,
-      take: 60,
-      orderBy: { strengthScore: "desc" },
-    }),
-    db.match.findMany({
-      where: { role: { companyId: ctx.company.id } },
-      select: { candidateId: true },
-    }),
-  ]);
-  const revealedIds = new Set(matched.map((m) => m.candidateId));
+  if (keenOnly) items = items.filter((i) => i.candidate.availability === "ACTIVELY_LOOKING");
 
   return (
     <div className="space-y-5">
-      <Header />
-      <BrowseFilters initial={sp} mode={mode} roles={roles} selectedRole={null} />
+      <Header plan={planById(ctx.company.plan).name} />
+      {bar(hiddenCount)}
 
-      <p className="text-sm text-muted">
-        {candidates.length} {candidates.length === 1 ? "person" : "people"}
-        {candidates.length === 60 ? ", showing the first 60" : ""}. No scores here, because a score
-        only means something against a role.
-      </p>
+      <div>
+        <p className="text-sm text-muted">
+          {items.length} {items.length === 1 ? "person" : "people"}. {summary}
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-faint">{RANKING_DISCLOSURE}</p>
+      </div>
 
-      {candidates.length === 0 ? (
+      {items.length === 0 ? (
         <EmptyState
-          icon="⌕"
-          title="Nothing matched that search"
-          description="Try removing a skill or widening the location."
+          icon="◷"
+          title="Nobody here yet"
+          description={
+            keenOnly
+              ? "Nobody actively looking right now. Switch back to anyone open to see the rest."
+              : hiddenCount > 0
+                ? `${hiddenCount} people sit below the bar your jobs set. Tick the box to judge them yourself.`
+                : "No candidate clears these jobs yet. Loosen a must have, or check back as new profiles arrive."
+          }
         />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {candidates.map((c) => (
-            <CandidateCard
-              key={c.id}
-              candidate={toPublicCandidate(c, revealedIds.has(c.id))}
-              score={{ score: c.strengthScore, eligible: true, blockers: [], breakdown: [] }}
-              showScore={false}
-              badges={
-                <>
-                  <Badge tone={c.availability === "ACTIVELY_LOOKING" ? "ok" : "neutral"}>
-                    {c.availability.toLowerCase().replace("_", " ")}
-                  </Badge>
-                  {c.workTypes.slice(0, 3).map((w) => (
-                    <Badge key={w} tone="craft">
-                      {w.toLowerCase().replace("_", " ")}
-                    </Badge>
-                  ))}
-                  {revealedIds.has(c.id) ? <Badge tone="accent">matched with you</Badge> : null}
-                </>
-              }
-              actions={
-                <SaveActions
-                  candidateId={c.id}
-                  saved={savedIds.has(c.id)}
-                  roles={roles}
-                  canAct={canSwipe}
-                />
-              }
-            />
-          ))}
-        </div>
+        <BrowseSplit roleId={selected ?? roles[0]?.id ?? ""} items={items} canSwipe={canSwipe} />
       )}
+
+      {!openSearch ? (
+        <p className="text-xs leading-relaxed text-faint">
+          You are seeing the people who fit the jobs you are running. Searching every candidate on
+          jinder, whether or not they match a job you have written, is on Growth and up.{" "}
+          <Link href="/company/billing" className="font-medium underline">
+            See the plans
+          </Link>
+          .
+        </p>
+      ) : null}
     </div>
   );
 }
 
-function Header() {
+type Entry = Awaited<ReturnType<typeof getRoleQueue>>["entries"][number] & {
+  role?: { id: string; title: string };
+};
+
+function toItems(entries: Entry[]): QueueItem[] {
+  return entries.map((entry) => ({
+    candidate: toPublicCandidate(entry.candidate, entry.matched),
+    score: entry.score,
+    likedYou: !!entry.likedAt,
+    boosted: entry.boosted,
+    matched: entry.matched,
+    shortlisted: entry.card?.shortlisted ?? false,
+    stage: entry.card?.stage ?? null,
+    roleId: entry.role?.id,
+    roleTitle: entry.role?.title,
+  }));
+}
+
+function Header({ plan }: { plan: string }) {
   return (
     <PageHeader
       title="Find candidates"
-      description="Search everybody, or see who fits the jobs you are hiring for."
+      description="Pick a job to see who fits it, then read one person at a time."
+      action={
+        <span className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted">
+          {plan} plan
+        </span>
+      }
     />
   );
 }

@@ -32,8 +32,8 @@ const METRO_LINES = [
     label: "As a candidate",
     tone: "craft" as const,
     stations: [
-      { title: "Create your account", body: "Email and a password. Two minutes with a CV to hand." },
-      { title: "Import and review", body: "The parser drafts your profile. You correct it before saving." },
+      { title: "Create your account", body: "A username, an email and a password. Two minutes." },
+      { title: "Fill in your profile", body: "Attach your CV, add your skills and history, link your LinkedIn." },
       { title: "Get match ready", body: "The strength meter shows the shortest route past the threshold." },
       { title: "Swipe", body: "Roles that fit appear with a score and an explanation." },
     ],

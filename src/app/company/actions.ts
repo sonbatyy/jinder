@@ -20,13 +20,23 @@ export type ActionState = { error?: string; ok?: string };
 
 // ------------------------------------------------------------ branding
 
+/**
+ * What a company has to say about itself before candidates see its cards.
+ *
+ * The optional-everything version produced companies called "Acme" with a
+ * blank description swiping on people who had written three paragraphs about
+ * themselves. If you are asking somebody to consider working for you, the
+ * least you can do is say who you are.
+ */
 const companySchema = z.object({
   name: z.string().trim().min(2, "Company name is required"),
-  website: z.string().trim().url("Website must be a valid URL").or(z.literal("")).default(""),
-  logoUrl: z.string().trim().url("Logo must be a valid URL").or(z.literal("")).default(""),
-  industry: z.string().trim().max(60).default(""),
-  sizeLabel: z.string().trim().max(40).default(""),
-  description: z.string().trim().max(2000).default(""),
+  website: z.string().trim().url("Website must be a full address, starting with https://"),
+  industry: z.string().trim().min(2, "Say what industry you are in"),
+  sizeLabel: z.string().trim().min(1, "Say roughly how big you are"),
+  description: z
+    .string()
+    .trim()
+    .min(80, "Tell candidates what you do, in at least a couple of sentences"),
   culture: z.string().trim().max(2000).default(""),
   benefits: z.string().trim().default(""),
 });
@@ -42,7 +52,6 @@ export async function saveCompany(_: ActionState, formData: FormData): Promise<A
     data: {
       name: d.name,
       website: d.website || null,
-      logoUrl: d.logoUrl || null,
       industry: d.industry,
       sizeLabel: d.sizeLabel,
       description: d.description,
@@ -60,6 +69,42 @@ export async function saveCompany(_: ActionState, formData: FormData): Promise<A
   });
   revalidatePath("/company/settings");
   return { ok: "Company profile saved." };
+}
+
+/**
+ * Upload the company logo.
+ *
+ * Stored in row like a candidate photo, and served through the same kind of
+ * route, so nobody has to find a URL for their own logo and paste it in.
+ */
+export async function uploadCompanyLogo(_: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await requirePermission("company.edit");
+
+  const file = formData.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image first" };
+  if (file.size > 2_000_000)
+    return { error: `That image is ${(file.size / 1e6).toFixed(1)} MB. The limit is 2 MB.` };
+  if (!["image/jpeg", "image/png", "image/webp", "image/svg+xml"].includes(file.type))
+    return { error: "Logos must be a JPEG, PNG, WebP or SVG." };
+
+  await db.company.update({
+    where: { id: ctx.company.id },
+    data: {
+      logoData: Buffer.from(await file.arrayBuffer()),
+      logoMimeType: file.type,
+      logoUrl: null,
+    },
+  });
+
+  await audit({
+    actorId: ctx.user.id,
+    companyId: ctx.company.id,
+    action: "company.logo",
+    entityType: "Company",
+    entityId: ctx.company.id,
+  });
+  revalidatePath("/company/settings");
+  return { ok: "Logo updated." };
 }
 
 // ------------------------------------------------------------ team & RBAC

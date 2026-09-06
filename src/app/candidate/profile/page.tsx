@@ -3,7 +3,6 @@ import { requireCandidate } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { candidateInclude, yearsOfExperience } from "@/lib/queries";
 import { computeStrength, MIN_STRENGTH_TO_MATCH, strengthBand } from "@/lib/profile-strength";
-import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
 import { Badge, Button, Card, CardHeader, Field, Input, Meter, PageHeader, Select } from "@/components/ui";
 import { ProfileForm } from "./profile-form";
 import { ProfileUploads } from "./uploads";
@@ -22,6 +21,7 @@ import {
   removeSkill,
 } from "../actions";
 import { RepeaterSection } from "./repeaters";
+import { SkillPicker } from "./skill-picker";
 import { LANGUAGE_LEVELS, LANGUAGE_LEVEL_LABELS } from "@/lib/languages";
 import { ReferralBanner } from "@/components/referral-banner";
 import { pendingReferralFor } from "@/lib/referrals";
@@ -102,6 +102,7 @@ export default async function ProfilePage() {
             bio: profile.bio,
             location: profile.location,
             seniority: profile.seniority ?? "",
+            linkedinUrl: profile.linkedinUrl ?? "",
           }}
         />
 
@@ -135,14 +136,13 @@ export default async function ProfilePage() {
               action={addSkill}
               className="grid gap-4 border-t border-border pt-5 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
             >
+              {/*
+                Skills you already have are dropped from the list. Offering
+                React to somebody who has React is offering them a mistake.
+              */}
               <Field label="Skill" required>
-                <Input name="skill" list="skill-vocabulary" required placeholder="Start typing" />
+                <SkillPicker taken={profile.skills.map((s) => s.skill.name)} />
               </Field>
-              <datalist id="skill-vocabulary">
-                {SKILL_VOCABULARY.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
               <Field label="How good you are">
                 <Select name="level" defaultValue="INTERMEDIATE">
                   {["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"].map((l) => (
@@ -246,7 +246,14 @@ export default async function ProfilePage() {
             body: "",
           }))}
           fields={[
-            { name: "name", label: "Language", type: "language", required: true, placeholder: "Start typing a language" },
+            {
+              name: "name",
+              label: "Language",
+              type: "language",
+              required: true,
+              placeholder: "Start typing a language",
+              exclude: profile.languages.map((l) => l.name),
+            },
             {
               name: "level",
               label: "How well you speak it",

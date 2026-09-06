@@ -24,7 +24,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "candidate",
         q: "How do I create a profile?",
-        a: "Sign up as a candidate, then upload a CV or paste its text. jinder extracts your skills, jobs, education, languages and links into a draft. Nothing is saved until you review it and press save, so anything the parser got wrong you simply correct before it goes live.",
+        a: "Sign up as a candidate, pick a username, then fill in your profile: a headline, your skills, your history and where you want to work. Attach your CV as a PDF and add your LinkedIn if you have one. Everything on your card is there because you typed it, so nothing is on it that you did not put there.",
       },
       {
         audience: "candidate",

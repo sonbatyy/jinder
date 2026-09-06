@@ -14,6 +14,7 @@ export type ProfileFormValues = {
   bio: string;
   location: string;
   seniority: string;
+  linkedinUrl: string;
 };
 
 export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
@@ -53,6 +54,18 @@ export function ProfileForm({ profile }: { profile: ProfileFormValues }) {
             defaultValue={profile.headline}
             maxLength={120}
             placeholder="Senior Product Manager · fintech & payments"
+          />
+        </Field>
+
+        <Field
+          label="LinkedIn"
+          hint="Optional. Hidden along with everything else while confidential mode is on."
+        >
+          <Input
+            name="linkedinUrl"
+            type="url"
+            defaultValue={profile.linkedinUrl}
+            placeholder="https://www.linkedin.com/in/you"
           />
         </Field>
 

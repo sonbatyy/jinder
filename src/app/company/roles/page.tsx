@@ -85,13 +85,27 @@ export default async function RolesPage() {
                 <Badge>{role._count.pipelineCards} shortlisted</Badge>
               </div>
 
+              {/*
+                The button matches the badge. A draft has no queue, so offering
+                to open one was a link to a dead end and a card that contradicted
+                itself.
+              */}
               <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-                <Link
-                  href={`/company/browse?role=${role.id}`}
-                  className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-[var(--brand-text)]"
-                >
-                  Open queue
-                </Link>
+                {role.status === "OPEN" ? (
+                  <Link
+                    href={`/company/browse?role=${role.id}`}
+                    className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-[var(--brand-text)]"
+                  >
+                    Open queue
+                  </Link>
+                ) : (
+                  <Link
+                    href={`/company/roles/${role.id}`}
+                    className="rounded-lg bg-brand px-3 py-1.5 text-sm font-medium text-[var(--brand-text)]"
+                  >
+                    {role.status === "DRAFT" ? "Finish and open" : "Reopen this role"}
+                  </Link>
+                )}
                 <Link
                   href={`/company/roles/${role.id}/pipeline`}
                   className="rounded-lg border border-border-strong px-3 py-1.5 text-sm font-medium hover:bg-surface-2"

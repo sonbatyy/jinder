@@ -12,14 +12,14 @@ export default function LoginPage() {
   const [state, action, pending] = useActionState(logIn, initial);
 
   return (
-    <Card className="bg-surface-2 p-6 sm:p-8">
+    <Card className="mx-auto max-w-md p-6 sm:p-8">
       <h1 className="text-xl font-semibold tracking-tight">Welcome back</h1>
       <p className="mt-1 text-sm text-muted">Log in to your jinder account.</p>
 
       <form action={action} className="mt-6 space-y-4">
         {state.error ? <Alert tone="danger">{state.error}</Alert> : null}
         <Field label="Email or username" required>
-          <Input name="email" autoComplete="username" required placeholder="you@company.com" />
+          <Input name="email" autoComplete="username" required placeholder="username or email" />
         </Field>
         {/* View button, no meter: there is nothing useful to say about a password you already have. */}
         <PasswordField required meter={false} autoComplete="current-password" />

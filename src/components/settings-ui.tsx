@@ -26,7 +26,12 @@ export function SettingsSection({
       <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
         {label}
       </h2>
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      {/*
+        No overflow-hidden. It clipped every dropdown panel that reached past
+        the bottom of the card, which is what made the job title list look
+        truncated and broken.
+      */}
+      <div className="rounded-2xl border border-border bg-surface">
         <div className="divide-y divide-[var(--border)]">{children}</div>
       </div>
       {footnote ? <p className="mt-2 px-1 text-xs leading-relaxed text-faint">{footnote}</p> : null}

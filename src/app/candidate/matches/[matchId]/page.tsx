@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadMatchContext, markConversationRead } from "@/lib/chat-actions";
 import { db } from "@/lib/db";
-import { candidateInclude, roleInclude, toCandidateInput, toRoleInput } from "@/lib/queries";
+import { candidateInclude, roleInclude, toCandidateInput, toRoleInput, companyLogo } from "@/lib/queries";
 import { scoreMatch } from "@/lib/matching/engine";
 import { Chat } from "@/components/chat";
 import { MatchExplanation } from "@/components/match-explanation";
@@ -47,7 +47,7 @@ export default async function CandidateMatchPage({
           conversationId={ctx.match.conversation.id}
           counterpartName={role.company.name}
           counterpartSub={`${role.title}${role.location ? ` · ${role.location}` : ""}`}
-          counterpartPhoto={role.company.logoUrl}
+          counterpartPhoto={companyLogo(role.company)}
           side="CANDIDATE"
           canSend
           canPropose={false}

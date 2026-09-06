@@ -2,7 +2,7 @@
 
 import { clsx } from "clsx";
 import type { ComponentProps } from "react";
-import { Dropdown, optionsFromChildren } from "@/components/dropdown";
+import { Picker, optionsFromChildren } from "@/components/dropdown";
 
 /**
  * The plain dropdown.
@@ -38,15 +38,18 @@ export function Select({
   onChange?: (event: { target: { name: string; value: string } }) => void;
 }) {
   const options = optionsFromChildren(children);
+  // A select always had a value: the first option when nothing was chosen.
+  const fallback = typeof defaultValue === "string" ? defaultValue : options[0]?.value;
   return (
     <span className={clsx("block", wrapperClassName)}>
-      <Dropdown
+      <Picker
         id={id}
         name={name}
         options={options}
+        placeholder="Choose one"
         value={typeof value === "string" ? value : undefined}
-        defaultValue={typeof defaultValue === "string" ? defaultValue : undefined}
-        onChange={(next) => onChange?.({ target: { name: name ?? "", value: next } })}
+        defaultValue={fallback}
+        onChange={(next: string) => onChange?.({ target: { name: name ?? "", value: next } })}
         required={required}
         disabled={disabled}
         className={className}

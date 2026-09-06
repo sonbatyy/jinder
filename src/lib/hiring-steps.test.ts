@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HIRING_STEPS, stageFor, stepOf } from "./hiring-steps";
-import { PLANS } from "./plans";
+import { PLANS, canSearchEveryone } from "./plans";
 import { fitNote, monthlyTotal, planFits, recommendPlan } from "./onboarding";
 import { roleAllowance } from "./role-limits";
 
@@ -47,8 +47,11 @@ test("a plan is recommended on whichever of seats and roles runs out first", () 
 
 test("extra seats are added to the monthly price", () => {
   const starter = PLANS.find((p) => p.id === "STARTER")!;
-  assert.equal(monthlyTotal(starter, 4), starter.priceMonthly);
-  assert.equal(monthlyTotal(starter, 6), starter.priceMonthly + 2 * starter.extraSeatPrice);
+  assert.equal(monthlyTotal(starter, starter.includedSeats), starter.priceMonthly);
+  assert.equal(
+    monthlyTotal(starter, starter.includedSeats + 2),
+    starter.priceMonthly + 2 * starter.extraSeatPrice,
+  );
 });
 
 test("the fit note says which limit was passed", () => {
@@ -63,9 +66,30 @@ test("free runs one open role, and the second is refused", () => {
 });
 
 test("the allowance counts open roles against the plan, not drafts", () => {
-  assert.equal(roleAllowance("STARTER", 1).remaining, 1);
-  assert.equal(roleAllowance("STARTER", 2).atLimit, true);
-  assert.equal(roleAllowance("GROWTH", 5).atLimit, false);
+  const starter = PLANS.find((p) => p.id === "STARTER")!;
+  const cap = starter.includedRoles as number;
+  assert.equal(roleAllowance("STARTER", cap - 1).remaining, 1);
+  assert.equal(roleAllowance("STARTER", cap).atLimit, true);
+  assert.equal(roleAllowance("GROWTH", cap).atLimit, false);
+});
+
+test("each paid plan is dearer and roomier than the one below it", () => {
+  for (let i = 1; i < PLANS.length; i += 1) {
+    const below = PLANS[i - 1];
+    const above = PLANS[i];
+    assert.ok(above.priceMonthly > below.priceMonthly, `${above.name} is not dearer than ${below.name}`);
+    assert.ok(above.includedSeats > below.includedSeats, `${above.name} has no more seats`);
+    const rooms = (p: typeof above) =>
+      p.includedRoles === "unlimited" ? Infinity : p.includedRoles;
+    assert.ok(rooms(above) > rooms(below), `${above.name} runs no more jobs`);
+  }
+});
+
+test("searching outside your own queues is a paid capability", () => {
+  assert.equal(canSearchEveryone("FREE"), false);
+  assert.equal(canSearchEveryone("STARTER"), false);
+  assert.equal(canSearchEveryone("GROWTH"), true);
+  assert.equal(canSearchEveryone("SCALE"), true);
 });
 
 test("scale has no cap, so it is never at the limit", () => {

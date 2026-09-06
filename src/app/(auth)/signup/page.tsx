@@ -24,6 +24,8 @@ export default function SignupPage() {
   // Mirrored only so the strength meter can refuse a password built out of the
   // person's own name or address. Nothing is sent from here.
   const [candidateName, setCandidateName] = useState("");
+  const [candidateUser, setCandidateUser] = useState("");
+  const [companyUser, setCompanyUser] = useState("");
   const [candidateEmail, setCandidateEmail] = useState("");
   const [companyContact, setCompanyContact] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -33,7 +35,44 @@ export default function SignupPage() {
   const [companyState, companyAction, companyPending] = useActionState(signUpCompany, initial);
 
   return (
-    <Card className="bg-surface-2 p-6 sm:p-8">
+    <Card className="overflow-hidden p-0 lg:grid lg:grid-cols-[22rem_1fr]">
+      {/* Side by side on a desktop: the pitch on the left, the form on the right. */}
+      <aside className="hidden flex-col justify-between bg-accent p-8 text-white lg:flex">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
+            {tab === "candidate" ? "For candidates" : "For companies"}
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold leading-tight tracking-tight">
+            {tab === "candidate"
+              ? "One profile. Only the jobs that actually fit."
+              : "One account per company. One queue per open job."}
+          </h2>
+          <ul className="mt-6 space-y-3 text-sm leading-relaxed text-white/85">
+            {(tab === "candidate"
+              ? [
+                  "No applications. A company has to say yes too.",
+                  "Every score is broken down, so you can see what it was built from.",
+                  "Confidential mode keeps your name off your card until you match.",
+                ]
+              : [
+                  "Candidates who clear your bar, ranked, with the reasoning shown.",
+                  "Free while you run one job. It never expires.",
+                  "A conversation only opens when both sides said yes.",
+                ]
+            ).map((line) => (
+              <li key={line} className="flex gap-2.5">
+                <span aria-hidden className="mt-px">
+                  ✓
+                </span>
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="mt-8 text-sm text-white/60">Free to join. No card, either side.</p>
+      </aside>
+
+      <div className="p-6 sm:p-8">
       <h1 className="text-xl font-semibold tracking-tight">Create your account</h1>
       <p className="mt-1 text-sm text-muted">
         {tab === "candidate"
@@ -44,7 +83,7 @@ export default function SignupPage() {
       <div
         role="tablist"
         aria-label="Account type"
-        className="mt-5 grid grid-cols-2 gap-1 rounded-full border border-border bg-surface p-1"
+        className="mt-5 grid grid-cols-2 gap-1 rounded-full border border-border bg-surface-2 p-1"
       >
         {(["candidate", "company"] as const).map((value) => (
           <button
@@ -63,7 +102,7 @@ export default function SignupPage() {
       </div>
 
       {tab === "candidate" ? (
-        <form action={candidateAction} className="mt-5 space-y-4">
+        <form action={candidateAction} className="mt-5 grid gap-4 sm:grid-cols-2">
           {candidateState.error ? <Alert tone="danger">{candidateState.error}</Alert> : null}
           <Field label="Full name" required>
             <Input
@@ -72,6 +111,16 @@ export default function SignupPage() {
               autoComplete="name"
               placeholder="Amina Haddad"
               onChange={(e) => setCandidateName(e.target.value)}
+            />
+          </Field>
+          <Field label="Username" required hint="How you log in and how you are addressed.">
+            <Input
+              name="username"
+              required
+              autoComplete="username"
+              placeholder="amina"
+              value={candidateUser}
+              onChange={(e) => setCandidateUser(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))}
             />
           </Field>
           <Field label="Email" required>
@@ -84,21 +133,25 @@ export default function SignupPage() {
               onChange={(e) => setCandidateEmail(e.target.value)}
             />
           </Field>
+          <div className="sm:col-span-2">
           <PasswordField
             required
             context={{ email: candidateEmail, name: candidateName }}
             hint="Long beats clever. A few unrelated words with a number and a symbol is plenty."
           />
+          </div>
           <Field label="Referral code" hint="Optional. You and your referrer both get a free month.">
             <Input ref={referralRef} name="referral" placeholder="ABCD1234" className="font-mono uppercase" />
           </Field>
-          <ConsentCheckbox />
-          <Button type="submit" size="lg" className="w-full" disabled={candidatePending}>
+          <div className="sm:col-span-2">
+            <ConsentCheckbox />
+          </div>
+          <Button type="submit" size="lg" className="w-full sm:col-span-2" disabled={candidatePending}>
             {candidatePending ? "Creating account…" : "Create candidate account"}
           </Button>
         </form>
       ) : (
-        <form action={companyAction} className="mt-5 space-y-4">
+        <form action={companyAction} className="mt-5 grid gap-4 sm:grid-cols-2">
           {companyState.error ? <Alert tone="danger">{companyState.error}</Alert> : null}
           <Field label="Your name" required>
             <Input
@@ -118,6 +171,16 @@ export default function SignupPage() {
               onChange={(e) => setCompanyName(e.target.value)}
             />
           </Field>
+          <Field label="Username" required hint="How you log in and how you are addressed.">
+            <Input
+              name="username"
+              required
+              autoComplete="username"
+              placeholder="jordan"
+              value={companyUser}
+              onChange={(e) => setCompanyUser(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))}
+            />
+          </Field>
           <Field label="Work email" required hint="We use the domain to verify your company later.">
             <Input
               name="email"
@@ -128,13 +191,17 @@ export default function SignupPage() {
               onChange={(e) => setCompanyEmail(e.target.value)}
             />
           </Field>
-          <PasswordField
-            required
-            context={{ email: companyEmail, name: `${companyContact} ${companyName}` }}
-            hint="Long beats clever. A few unrelated words with a number and a symbol is plenty."
-          />
-          <ConsentCheckbox />
-          <Button type="submit" size="lg" className="w-full" disabled={companyPending}>
+          <div className="sm:col-span-2">
+            <PasswordField
+              required
+              context={{ email: companyEmail, name: `${companyContact} ${companyName}` }}
+              hint="Long beats clever. A few unrelated words with a number and a symbol is plenty."
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <ConsentCheckbox />
+          </div>
+          <Button type="submit" size="lg" className="w-full sm:col-span-2" disabled={companyPending}>
             {companyPending ? "Creating account…" : "Create company account"}
           </Button>
         </form>
@@ -146,6 +213,7 @@ export default function SignupPage() {
           Log in
         </Link>
       </p>
+      </div>
     </Card>
   );
 }

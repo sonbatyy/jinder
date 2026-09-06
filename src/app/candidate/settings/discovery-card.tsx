@@ -40,6 +40,9 @@ export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
   // Show the slots that are used, plus room for one more. Five empty dropdowns
   // is a wall, and most people only ever want the first.
   const [slots, setSlots] = useState(Math.max(1, values.desiredRoles.length));
+  const [roles, setRoles] = useState<string[]>(() =>
+    Array.from({ length: values.roleLimit }, (_, i) => values.desiredRoles[i] ?? ""),
+  );
 
   return (
     <form action={action} className="space-y-6">
@@ -98,21 +101,32 @@ export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
             : `Boost is on, so you can look for up to ${values.roleLimit} at once.`
         }
       >
+        {/*
+          Controlled, and each slot hides what the others already hold. Two
+          slots pointing at the same title is not a wider search, it is one
+          search with a wasted slot.
+        */}
         {Array.from({ length: Math.min(slots, values.roleLimit) }).map((_, i) => (
           <SettingsRow
             key={i}
             label={i === 0 ? "The job you want" : `Also open to ${i + 1}`}
             description={i === 0 ? "Roles are matched against this title." : undefined}
           >
-            <Select name="desiredRoles" defaultValue={values.desiredRoles[i] ?? ""}>
+            <Select
+              name="desiredRoles"
+              value={roles[i] ?? ""}
+              onChange={(e) => setRoles((r) => r.map((v, j) => (j === i ? e.target.value : v)))}
+            >
               <option value="">{i === 0 ? "Not decided yet" : "None"}</option>
               {TITLE_GROUPS.map((g) => (
                 <optgroup key={g.group} label={g.group}>
-                  {g.titles.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
+                  {g.titles
+                    .filter((t) => t === roles[i] || !roles.includes(t))
+                    .map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
                 </optgroup>
               ))}
             </Select>

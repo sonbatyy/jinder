@@ -1,3 +1,4 @@
+import { companyLogo } from "@/lib/queries";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireCandidate } from "@/lib/auth";
@@ -45,7 +46,7 @@ export default async function CandidateMatchesPage() {
               <li key={match.id}>
                 <Link href={`/candidate/matches/${match.id}`} className="block">
                   <Card className="flex items-center gap-4 p-4 transition-colors hover:bg-surface-2">
-                    <Avatar name={match.role.company.name} src={match.role.company.logoUrl} size={48} />
+                    <Avatar name={match.role.company.name} src={companyLogo(match.role.company)} size={48} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="truncate font-semibold">{match.role.title}</p>

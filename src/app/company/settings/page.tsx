@@ -35,9 +35,10 @@ export default async function CompanySettingsPage() {
       <CompanyForm
         readOnly={!can(ctx.role, "company.edit")}
         company={{
+          id: company.id,
           name: company.name,
           website: company.website ?? "",
-          logoUrl: company.logoUrl ?? "",
+          hasLogo: !!company.logoData,
           industry: company.industry,
           sizeLabel: company.sizeLabel,
           description: company.description,

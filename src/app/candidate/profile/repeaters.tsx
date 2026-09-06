@@ -16,6 +16,8 @@ export type RepeaterField = {
   options?: string[];
   /** Labels for a select, keyed by option value. Falls back to the value. */
   labels?: Record<string, string>;
+  /** Values already used, dropped from the suggestions. */
+  exclude?: string[];
 };
 
 export type RepeaterItem = {
@@ -87,6 +89,7 @@ export function RepeaterSection({
                       splitOn={null}
                       placeholder={f.placeholder}
                       required={f.required}
+                      exclude={f.exclude}
                     />
                   ) : f.type === "select" ? (
                     <Select name={f.name} defaultValue={f.options?.[3]}>

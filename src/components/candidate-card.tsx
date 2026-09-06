@@ -134,9 +134,21 @@ export function CandidateCard({
               </Section>
             ) : null}
 
-            {candidate.links.length ? (
+            {candidate.linkedinUrl || candidate.links.length ? (
               <Section title="Links">
                 <ul className="flex flex-wrap gap-3 text-sm">
+                  {candidate.linkedinUrl ? (
+                    <li>
+                      <a
+                        href={candidate.linkedinUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="font-medium text-accent hover:underline"
+                      >
+                        LinkedIn
+                      </a>
+                    </li>
+                  ) : null}
                   {candidate.links.map((l) => (
                     <li key={l.url}>
                       <a
@@ -158,7 +170,7 @@ export function CandidateCard({
         {showScore ? (
           <div className="mt-4 rounded-xl bg-surface-2 p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-faint">
-              {expanded ? "Why this score" : "Matched and missing"}
+              {expanded ? "How this score is built" : "What fits, and what does not"}
             </p>
             <div className="mt-2.5">
               <MatchExplanation score={score} variant={expanded ? "full" : "summary"} />

@@ -334,7 +334,9 @@ function SwipeCard({
             onClick={onToggleExpand}
             className="w-full rounded-xl border border-border py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-text"
           >
-            {expanded ? "Show less" : "Why we matched you · company details"}
+            {/* Nobody has matched anybody yet here, which is what made the old
+                wording confusing: this is why the role is in your deck. */}
+            {expanded ? "Show less" : "Why this role fits you · about the company"}
           </button>
         </div>
       </Card>

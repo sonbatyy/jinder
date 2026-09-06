@@ -177,6 +177,8 @@ enum BillingPlan {
 model User {
   id           String     @id @default(cuid())
   email        String     @unique
+  /// What you log in and are addressed by. Lowercase, unique, chosen at signup.
+  username     String?    @unique
   passwordHash String
   type         UserType
   status       UserStatus @default(ACTIVE)
@@ -224,6 +226,9 @@ model CandidateProfile {
   /// Freelance, contract, full time and so on. Recruiters filter on this.
   workTypes      WorkType[]  @default([FULL_TIME])
   verticalIds    String[]    @default([])
+
+  /// Public professional profile, shown on the card and revealed like any link.
+  linkedinUrl   String?
 
   /// Confidential mode hides name, photo and current employer until a match (spec §3).
   confidential  Boolean  @default(false)
@@ -346,6 +351,9 @@ model ProfileLink {
 model Company {
   id                 String      @id @default(cuid())
   name               String
+  /// Uploaded logo, stored in row like a candidate photo. Beats asking for a URL.
+  logoData           Bytes?
+  logoMimeType       String?
   slug               String      @unique
   logoUrl            String?
   website            String?

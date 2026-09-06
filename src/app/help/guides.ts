@@ -28,12 +28,12 @@ export const GUIDES: Guide[] = [
         body: "Choose the candidate tab on the signup page. You need an email and a password, nothing else. If somebody referred you, paste their code now so you both get credit.",
       },
       {
-        title: "Import your CV",
-        body: "Upload a .txt or .md file, or paste the text straight in. jinder pulls out your skills, jobs, education, languages, certifications and links, and shows you everything it found before saving a single field.",
+        title: "Attach your CV",
+        body: "Upload it as a PDF, up to 5 MB. It stays attached to your profile as the file you uploaded, and it is only shared with a company once you and they have matched.",
       },
       {
-        title: "Correct what it got wrong",
-        body: "The parser is a first draft. Fix the job titles it mangled, drop anything it invented, and add what it missed. Nothing reaches a recruiter until you save.",
+        title: "Fill in the profile itself",
+        body: "Your skills, jobs, education, languages, certifications and links are yours to type, so nothing on your card is there because a machine guessed it. Link your LinkedIn while you are there.",
       },
       {
         title: "Fill the high value gaps",

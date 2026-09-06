@@ -24,6 +24,34 @@ const identifierSchema = z
   .trim()
   .toLowerCase()
   .min(3, "Enter your email or username");
+
+/**
+ * Usernames. Lowercase, letters, digits, dots, dashes and underscores, because
+ * anything else is a support ticket waiting to happen. Reserved words are the
+ * ones that would read as jinder speaking rather than a person.
+ */
+const RESERVED = new Set([
+  "admin", "administrator", "jinder", "support", "help", "root", "system",
+  "moderator", "staff", "team", "official", "security", "billing", "api",
+]);
+
+const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Usernames are at least 3 characters")
+  .max(24, "Usernames are at most 24 characters")
+  .regex(/^[a-z0-9._-]+$/, "Usernames use letters, numbers, dots, dashes and underscores")
+  .regex(/^[a-z0-9]/, "Usernames start with a letter or a number")
+  .refine((v) => !RESERVED.has(v), "That username is reserved");
+
+/** True when nobody has it. Checked before the account is created. */
+async function usernameTaken(username: string) {
+  return !!(await db.user.findFirst({
+    where: { OR: [{ username }, { email: username }] },
+    select: { id: true },
+  }));
+}
 /**
  * Signup only. Login deliberately keeps no policy at all: judging the password
  * somebody already has locks out every account created under an older rule,
@@ -57,6 +85,7 @@ function referralCode() {
 
 const candidateSignup = z.object({
   fullName: z.string().trim().min(2, "Tell us your name"),
+  username: usernameSchema,
   email: emailSchema,
   password: passwordSchema,
   consent: z.literal("on", { message: "You must accept the terms to continue" }),
@@ -66,10 +95,12 @@ const candidateSignup = z.object({
 export async function signUpCandidate(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = candidateSignup.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { fullName, email, password, referral } = parsed.data;
+  const { fullName, username, email, password, referral } = parsed.data;
 
   const weak = rejectWeakPassword(password, { email, name: fullName });
   if (weak) return weak;
+
+  if (await usernameTaken(username)) return { error: "That username is taken" };
 
   if (await db.user.findUnique({ where: { email } }))
     return { error: "An account with that email already exists" };
@@ -98,6 +129,7 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
   const user = await db.user.create({
     data: {
       email,
+      username,
       passwordHash: await hashPassword(password),
       type: "CANDIDATE",
       candidateProfile: {
@@ -135,6 +167,7 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
 
 const companySignup = z.object({
   fullName: z.string().trim().min(2, "Tell us your name"),
+  username: usernameSchema,
   companyName: z.string().trim().min(2, "Enter your company name"),
   email: emailSchema,
   password: passwordSchema,
@@ -144,10 +177,12 @@ const companySignup = z.object({
 export async function signUpCompany(_: FormState, formData: FormData): Promise<FormState> {
   const parsed = companySignup.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const { fullName, companyName, email, password } = parsed.data;
+  const { fullName, username, companyName, email, password } = parsed.data;
 
   const weak = rejectWeakPassword(password, { email, name: `${fullName} ${companyName}` });
   if (weak) return weak;
+
+  if (await usernameTaken(username)) return { error: "That username is taken" };
 
   if (await db.user.findUnique({ where: { email } }))
     return { error: "An account with that email already exists" };
@@ -158,6 +193,7 @@ export async function signUpCompany(_: FormState, formData: FormData): Promise<F
   const user = await db.user.create({
     data: {
       email,
+      username,
       passwordHash: await hashPassword(password),
       type: "COMPANY",
       consents: {
@@ -208,7 +244,11 @@ export async function logIn(_: FormState, formData: FormData): Promise<FormState
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
-  const user = await db.user.findUnique({ where: { email: parsed.data.email } });
+  // Either identifier reaches the same account.
+  const identifier = parsed.data.email;
+  const user = await db.user.findFirst({
+    where: { OR: [{ email: identifier }, { username: identifier }] },
+  });
   if (!user || !(await verifyPassword(parsed.data.password, user.passwordHash)))
     return { error: "Email or password is incorrect" };
   if (user.status !== "ACTIVE") return { error: "That account is not active" };
