@@ -2,35 +2,44 @@
 
 import { useState, useTransition } from "react";
 import { deleteMyAccount } from "@/lib/privacy-actions";
-import { Alert, Button, Card, CardHeader, Input } from "@/components/ui";
+import { logOut } from "@/app/(auth)/actions";
+import { Alert, Button, Input } from "@/components/ui";
 
+/**
+ * The bottom of the settings page, in the order a phone app puts it: the
+ * everyday action first, then the one you can undo, then the one you cannot,
+ * behind a word you have to type.
+ */
 export function DangerZone() {
   const [confirm, setConfirm] = useState("");
+  const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
 
   return (
-    <Card className="border-[var(--danger)]/40">
-      <CardHeader
-        title="Your data"
-        description="Take it with you, or close the account entirely."
-      />
-      <div className="space-y-5 p-5">
-        <div>
-          <p className="text-sm font-medium">Export everything</p>
-          <p className="mt-0.5 text-sm text-muted">
-            A JSON file with your profile, swipes, matches, messages and consent history.
-          </p>
-          <a
-            href="/api/me/export"
-            className="mt-2 inline-flex h-9 items-center rounded-xl border border-border-strong px-3 text-sm font-medium hover:bg-surface-2"
-          >
-            Download my data
-          </a>
-        </div>
+    <div className="space-y-3 pt-2 text-center">
+      <form action={logOut}>
+        <button
+          type="submit"
+          className="w-full rounded-2xl border border-border bg-surface px-5 py-3.5 text-sm font-semibold transition-colors hover:bg-surface-2"
+        >
+          Log out
+        </button>
+      </form>
 
-        <div className="border-t border-border pt-5">
-          <p className="text-sm font-medium">Delete my account</p>
-          <p className="mt-0.5 text-sm text-muted">
+      <a
+        href="/api/me/export"
+        className="block w-full rounded-2xl border border-border bg-surface px-5 py-3.5 text-sm font-semibold transition-colors hover:bg-surface-2"
+      >
+        Download my data
+      </a>
+      <p className="px-1 text-xs leading-relaxed text-faint">
+        A JSON file with your profile, swipes, matches, messages and consent history. Yours to keep.
+      </p>
+
+      {asking ? (
+        <div className="rounded-2xl border border-[var(--danger)]/40 bg-surface p-5 text-left">
+          <p className="text-sm font-semibold text-[var(--danger)]">Delete your account</p>
+          <p className="mt-1 text-sm text-muted">
             Your profile is scrubbed and the account is closed. Messages you sent become
             &quot;deleted&quot; in conversations you were part of. This cannot be undone.
           </p>
@@ -49,14 +58,25 @@ export function DangerZone() {
             >
               {pending ? "Deleting…" : "Delete account"}
             </Button>
+            <Button tone="ghost" onClick={() => { setAsking(false); setConfirm(""); }}>
+              Keep my account
+            </Button>
           </div>
           {confirm && confirm !== "DELETE" ? (
-            <div className="mt-2">
+            <div className="mt-3">
               <Alert tone="warn">Type DELETE exactly to enable the button.</Alert>
             </div>
           ) : null}
         </div>
-      </div>
-    </Card>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAsking(true)}
+          className="w-full rounded-2xl border border-border bg-surface px-5 py-3.5 text-sm font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
+        >
+          Delete account
+        </button>
+      )}
+    </div>
   );
 }

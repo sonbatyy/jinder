@@ -2,7 +2,8 @@
 
 import { useTransition } from "react";
 import { setConsent } from "@/lib/privacy-actions";
-import { Badge, Card, CardHeader } from "@/components/ui";
+import { SettingsRow, SettingsSection, Toggle } from "@/components/settings-ui";
+import { Badge } from "@/components/ui";
 import type { ConsentKind } from "@prisma/client";
 
 export function ConsentPanel({
@@ -13,37 +14,31 @@ export function ConsentPanel({
   const [pending, startTransition] = useTransition();
 
   return (
-    <Card>
-      <CardHeader
-        title="Consent"
-        description="Every change is timestamped and kept, so you can always see what you agreed to."
-      />
-      <ul className="divide-y divide-[var(--border)]">
-        {consents.map((c) => (
-          <li key={c.kind} className="flex items-start gap-4 px-5 py-4">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{c.label}</p>
-              <p className="mt-0.5 text-sm text-muted">{c.body}</p>
-            </div>
-            {c.locked ? (
+    <SettingsSection
+      label="Consent"
+      footnote="Every change is timestamped and kept, so you can always see exactly what you agreed to and when."
+    >
+      {consents.map((c) => (
+        <SettingsRow
+          key={c.kind}
+          label={c.label}
+          description={c.body}
+          control={
+            c.locked ? (
               <Badge tone="ok">Required</Badge>
             ) : (
-              <label className="flex shrink-0 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <span className={pending ? "opacity-50" : undefined}>
+                <Toggle
+                  name={`consent-${c.kind}`}
+                  label={c.label}
                   defaultChecked={c.granted}
-                  disabled={pending}
-                  className="size-4 accent-[var(--brand)]"
-                  onChange={(e) =>
-                    startTransition(() => void setConsent(c.kind, e.currentTarget.checked))
-                  }
+                  onChange={(on) => startTransition(() => void setConsent(c.kind, on))}
                 />
-                <span className="text-muted">On</span>
-              </label>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Card>
+              </span>
+            )
+          }
+        />
+      ))}
+    </SettingsSection>
   );
 }

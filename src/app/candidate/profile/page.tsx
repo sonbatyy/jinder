@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { candidateInclude, yearsOfExperience } from "@/lib/queries";
 import { computeStrength, MIN_STRENGTH_TO_MATCH, strengthBand } from "@/lib/profile-strength";
 import { SKILL_VOCABULARY } from "@/lib/cv/vocabulary";
-import { desiredRoleLimit } from "@/lib/plans";
 import { Badge, Button, Card, CardHeader, Field, Input, Meter, PageHeader, Select } from "@/components/ui";
 import { ProfileForm } from "./profile-form";
 import { ProfileUploads } from "./uploads";
@@ -33,8 +32,6 @@ export default async function ProfilePage() {
     include: candidateInclude,
   });
 
-  const boosted = profile.boostActive && (!profile.boostUntil || profile.boostUntil > new Date());
-  const roleLimit = desiredRoleLimit(boosted);
 
   const documents = await db.candidateDocument.findMany({
     where: { profileId },
@@ -90,16 +87,7 @@ export default async function ProfilePage() {
             headline: profile.headline,
             bio: profile.bio,
             location: profile.location,
-            availability: profile.availability,
-            remotePref: profile.remotePref,
             seniority: profile.seniority ?? "",
-            salaryMin: profile.salaryMin,
-            salaryMax: profile.salaryMax,
-            salaryCurrency: profile.salaryCurrency,
-            desiredRoles: profile.desiredRoles,
-            roleLimit,
-            boosted,
-            workTypes: profile.workTypes,
           }}
         />
 

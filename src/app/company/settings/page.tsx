@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { Alert, Badge, Card, CardHeader, PageHeader } from "@/components/ui";
 import { CompanySubnav } from "@/components/company-subnav";
 import { CompanyForm } from "./company-form";
+import { PasswordCard } from "@/components/password-card";
 import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
 
 export const metadata: Metadata = { title: "Company settings" };
@@ -44,6 +45,8 @@ export default async function CompanySettingsPage() {
           benefits: company.benefits,
         }}
       />
+
+      <PasswordCard email={ctx.user.email} name={ctx.membership.title || ""} />
 
       <Card>
         <CardHeader

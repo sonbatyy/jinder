@@ -666,3 +666,57 @@ html.js [data-reveal-stagger].is-visible > * {
     transition: none;
   }
 }
+
+/*
+  Two of these are stacked on one track to make a range with two ends. The
+  track itself is drawn by the component behind them, so each input keeps only
+  its thumb, and the strip between the thumbs stays clickable for the one you
+  are not holding.
+*/
+.range-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  margin: 0;
+}
+.range-thumb:focus {
+  outline: none;
+}
+.range-thumb::-webkit-slider-runnable-track {
+  height: 24px;
+  background: transparent;
+}
+.range-thumb::-moz-range-track {
+  height: 24px;
+  background: transparent;
+}
+.range-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  pointer-events: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 2px 6px -1px rgb(21 41 74 / 0.3);
+  cursor: grab;
+}
+.range-thumb::-moz-range-thumb {
+  pointer-events: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 2px 6px -1px rgb(21 41 74 / 0.3);
+  cursor: grab;
+}
+.range-thumb:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.range-thumb:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

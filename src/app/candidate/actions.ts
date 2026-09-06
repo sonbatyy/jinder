@@ -88,17 +88,17 @@ async function maybeIssueReferralReward(refereeUserId: string, score: number) {
 
 // ------------------------------------------------------------ profile
 
+/**
+ * Who you are. What you want lives in discoverySchema below, on the settings
+ * page, because the two are edited at completely different moments: your
+ * history changes once a year, what you will accept changes with your mood.
+ */
 const profileSchema = z.object({
   fullName: z.string().trim().min(2, "Name is required"),
   headline: z.string().trim().max(120).default(""),
   bio: z.string().trim().max(2000).default(""),
   location: z.string().trim().max(120).default(""),
-  availability: z.enum(["ACTIVELY_LOOKING", "OPEN", "NOT_LOOKING"]),
-  remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
   seniority: z.enum(["INTERN", "JUNIOR", "MID", "SENIOR", "LEAD", "PRINCIPAL"]).or(z.literal("")),
-  salaryMin: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
-  salaryMax: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
-  salaryCurrency: z.string().trim().min(3).max(3).default("EUR"),
 });
 
 export async function saveProfile(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -107,18 +107,6 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const d = parsed.data;
 
-  const current = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
-  const boosted = current.boostActive && (!current.boostUntil || current.boostUntil > new Date());
-  const limit = desiredRoleLimit(boosted);
-  const desiredRoles = formData.getAll("desiredRoles").map(String).filter(Boolean);
-  if (desiredRoles.length > limit) {
-    return {
-      error: boosted
-        ? `Boost lets you search for up to ${limit} roles at once.`
-        : "On the free plan you can search for one role at a time. Boost lets you search for up to five.",
-    };
-  }
-
   await db.candidateProfile.update({
     where: { id: profileId },
     data: {
@@ -126,21 +114,82 @@ export async function saveProfile(_: ActionState, formData: FormData): Promise<A
       headline: d.headline,
       bio: d.bio,
       location: d.location,
-      availability: d.availability as Availability,
-      remotePref: d.remotePref as RemotePref,
       seniority: d.seniority ? (d.seniority as Seniority) : null,
-      salaryMin: Number.isFinite(d.salaryMin) ? d.salaryMin : null,
-      salaryMax: Number.isFinite(d.salaryMax) ? d.salaryMax : null,
-      salaryCurrency: d.salaryCurrency,
-      desiredRoles,
-      workTypes: (formData.getAll("workTypes").map(String).filter(Boolean) as WorkType[]) ?? [],
     },
   });
 
   await refreshStrength(profileId);
   await audit({ actorId: user.id, action: "profile.update", entityType: "CandidateProfile", entityId: profileId });
   revalidatePath("/candidate/profile");
+  revalidatePath("/candidate/settings");
   return { ok: "Profile saved." };
+}
+
+// ------------------------------------------------------------ discovery
+
+const discoverySchema = z.object({
+  availability: z.enum(["ACTIVELY_LOOKING", "OPEN", "NOT_LOOKING"]),
+  remotePref: z.enum(["ONSITE", "HYBRID", "REMOTE", "ANY"]),
+  salaryMin: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
+  salaryMax: z.coerce.number().int().min(0).max(100_000_000).or(z.nan()).optional(),
+  salaryCurrency: z.string().trim().min(3).max(3).default("EUR"),
+});
+
+/**
+ * What you are open to. Everything the matching engine reads about your
+ * preferences is set here, in one place, so a change to any of it visibly
+ * changes who you are shown to.
+ */
+export async function saveDiscovery(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { profileId, user } = await requireCandidate();
+  const parsed = discoverySchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const d = parsed.data;
+
+  const current = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
+  const boosted = current.boostActive && (!current.boostUntil || current.boostUntil > new Date());
+  const limit = desiredRoleLimit(boosted);
+  const desiredRoles = [...new Set(formData.getAll("desiredRoles").map(String).filter(Boolean))];
+  if (desiredRoles.length > limit) {
+    return {
+      error: boosted
+        ? `Boost lets you look for up to ${limit} jobs at once.`
+        : "On the free plan you can look for one job at a time. Boost lets you look for up to five.",
+    };
+  }
+
+  const min = Number.isFinite(d.salaryMin) ? (d.salaryMin as number) : null;
+  const max = Number.isFinite(d.salaryMax) ? (d.salaryMax as number) : null;
+  if (min !== null && max !== null && min > max)
+    return { error: "Your salary range starts higher than it ends." };
+
+  const workTypes = formData.getAll("workTypes").map(String).filter(Boolean) as WorkType[];
+  if (workTypes.length === 0)
+    return { error: "Pick at least one kind of work, otherwise no role can reach you." };
+
+  await db.candidateProfile.update({
+    where: { id: profileId },
+    data: {
+      availability: d.availability as Availability,
+      remotePref: d.remotePref as RemotePref,
+      salaryMin: min,
+      salaryMax: max,
+      salaryCurrency: d.salaryCurrency,
+      desiredRoles,
+      workTypes,
+    },
+  });
+
+  await refreshStrength(profileId);
+  await audit({
+    actorId: user.id,
+    action: "profile.discovery",
+    entityType: "CandidateProfile",
+    entityId: profileId,
+  });
+  revalidatePath("/candidate/settings");
+  revalidatePath("/candidate/discover");
+  return { ok: "Saved. This changes who you are shown to." };
 }
 
 export async function setPrivacy(formData: FormData) {

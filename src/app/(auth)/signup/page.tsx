@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { signUpCandidate, signUpCompany, type FormState } from "../actions";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
 
 const initial: FormState = {};
 
@@ -19,6 +20,14 @@ export default function SignupPage() {
     const code = new URLSearchParams(window.location.search).get("ref");
     if (code && referralRef.current) referralRef.current.value = code.toUpperCase();
   }, [tab]);
+
+  // Mirrored only so the strength meter can refuse a password built out of the
+  // person's own name or address. Nothing is sent from here.
+  const [candidateName, setCandidateName] = useState("");
+  const [candidateEmail, setCandidateEmail] = useState("");
+  const [companyContact, setCompanyContact] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [companyEmail, setCompanyEmail] = useState("");
 
   const [candidateState, candidateAction, candidatePending] = useActionState(signUpCandidate, initial);
   const [companyState, companyAction, companyPending] = useActionState(signUpCompany, initial);
@@ -57,14 +66,29 @@ export default function SignupPage() {
         <form action={candidateAction} className="mt-5 space-y-4">
           {candidateState.error ? <Alert tone="danger">{candidateState.error}</Alert> : null}
           <Field label="Full name" required>
-            <Input name="fullName" required autoComplete="name" placeholder="Amina Haddad" />
+            <Input
+              name="fullName"
+              required
+              autoComplete="name"
+              placeholder="Amina Haddad"
+              onChange={(e) => setCandidateName(e.target.value)}
+            />
           </Field>
           <Field label="Email" required>
-            <Input name="email" type="email" required autoComplete="email" placeholder="you@example.com" />
+            <Input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="you@example.com"
+              onChange={(e) => setCandidateEmail(e.target.value)}
+            />
           </Field>
-          <Field label="Password" required hint="At least 8 characters.">
-            <Input name="password" type="password" required autoComplete="new-password" minLength={8} />
-          </Field>
+          <PasswordField
+            required
+            context={{ email: candidateEmail, name: candidateName }}
+            hint="Long beats clever. A few unrelated words with a number and a symbol is plenty."
+          />
           <Field label="Referral code" hint="Optional. You and your referrer both get a free month.">
             <Input ref={referralRef} name="referral" placeholder="ABCD1234" className="font-mono uppercase" />
           </Field>
@@ -77,17 +101,38 @@ export default function SignupPage() {
         <form action={companyAction} className="mt-5 space-y-4">
           {companyState.error ? <Alert tone="danger">{companyState.error}</Alert> : null}
           <Field label="Your name" required>
-            <Input name="fullName" required autoComplete="name" placeholder="Jordan Reyes" />
+            <Input
+              name="fullName"
+              required
+              autoComplete="name"
+              placeholder="Jordan Reyes"
+              onChange={(e) => setCompanyContact(e.target.value)}
+            />
           </Field>
           <Field label="Company name" required>
-            <Input name="companyName" required autoComplete="organization" placeholder="Northwind" />
+            <Input
+              name="companyName"
+              required
+              autoComplete="organization"
+              placeholder="Northwind"
+              onChange={(e) => setCompanyName(e.target.value)}
+            />
           </Field>
           <Field label="Work email" required hint="We use the domain to verify your company later.">
-            <Input name="email" type="email" required autoComplete="email" placeholder="you@company.com" />
+            <Input
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="you@company.com"
+              onChange={(e) => setCompanyEmail(e.target.value)}
+            />
           </Field>
-          <Field label="Password" required hint="At least 8 characters.">
-            <Input name="password" type="password" required autoComplete="new-password" minLength={8} />
-          </Field>
+          <PasswordField
+            required
+            context={{ email: companyEmail, name: `${companyContact} ${companyName}` }}
+            hint="Long beats clever. A few unrelated words with a number and a symbol is plenty."
+          />
           <ConsentCheckbox />
           <Button type="submit" size="lg" className="w-full" disabled={companyPending}>
             {companyPending ? "Creating account…" : "Create company account"}

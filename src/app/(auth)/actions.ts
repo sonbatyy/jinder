@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { computeStrength } from "@/lib/profile-strength";
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/password";
 import { randomBytes } from "node:crypto";
 
 export type FormState = { error?: string; ok?: boolean };
@@ -22,7 +23,20 @@ const identifierSchema = z
   .trim()
   .toLowerCase()
   .min(3, "Enter your email or username");
-const passwordSchema = z.string().min(8, "Password must be at least 8 characters");
+/**
+ * Signup only. Login deliberately keeps no policy at all: judging the password
+ * somebody already has locks out every account created under an older rule,
+ * including the demo ones.
+ */
+const passwordSchema = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+
+/** The full policy, which needs the email and name the browser also checked against. */
+function rejectWeakPassword(password: string, context: { email: string; name: string }) {
+  const problem = passwordProblem(password, context);
+  return problem ? { error: problem } : null;
+}
 
 function slugify(value: string) {
   return (
@@ -52,6 +66,9 @@ export async function signUpCandidate(_: FormState, formData: FormData): Promise
   const parsed = candidateSignup.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { fullName, email, password, referral } = parsed.data;
+
+  const weak = rejectWeakPassword(password, { email, name: fullName });
+  if (weak) return weak;
 
   if (await db.user.findUnique({ where: { email } }))
     return { error: "An account with that email already exists" };
@@ -119,6 +136,9 @@ export async function signUpCompany(_: FormState, formData: FormData): Promise<F
   const parsed = companySignup.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { fullName, companyName, email, password } = parsed.data;
+
+  const weak = rejectWeakPassword(password, { email, name: `${fullName} ${companyName}` });
+  if (weak) return weak;
 
   if (await db.user.findUnique({ where: { email } }))
     return { error: "An account with that email already exists" };

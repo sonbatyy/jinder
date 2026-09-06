@@ -1,16 +1,28 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireCandidate } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { flags } from "@/lib/flags";
-import { CANDIDATE_BOOST_PRICE } from "@/lib/plans";
+import { CANDIDATE_BOOST_PRICE, desiredRoleLimit } from "@/lib/plans";
 import { setPrivacy, toggleBoost } from "../actions";
-import { Alert, Badge, Button, Card, CardHeader, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { SettingsRow, SettingsSection, Toggle } from "@/components/settings-ui";
 import { ConsentPanel } from "@/components/consent-panel";
 import { DangerZone } from "@/components/danger-zone";
+import { DiscoveryCard } from "./discovery-card";
+import { PasswordCard } from "@/components/password-card";
 import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
 
 export const metadata: Metadata = { title: "Settings" };
 
+/**
+ * Settings the way a phone app lays them out: short sections, one card each,
+ * a line of grey text underneath saying what the section actually does.
+ *
+ * The order is deliberate. Whether you are visible at all comes first, then
+ * what you are open to, then who can see your name, then the account. Anything
+ * that ends the relationship sits at the very bottom.
+ */
 export default async function CandidateSettingsPage() {
   const { profileId, user } = await requireCandidate();
   const profile = await db.candidateProfile.findUniqueOrThrow({ where: { id: profileId } });
@@ -22,66 +34,87 @@ export default async function CandidateSettingsPage() {
   const latest = new Map<string, boolean>();
   for (const c of consents) if (!latest.has(c.kind)) latest.set(c.kind, c.granted);
 
-  return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="Settings" description="Privacy, visibility, and what happens to your data." />
+  const boosted = profile.boostActive && (!profile.boostUntil || profile.boostUntil > new Date());
 
-      <Card>
-        <CardHeader
-          title="Confidential mode"
-          description="Look around while you're employed. Revealed automatically when you match."
-        />
-        <form action={setPrivacy} className="space-y-4 p-5">
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              name="confidential"
-              defaultChecked={profile.confidential}
-              className="mt-0.5 size-4 accent-[var(--brand)]"
-            />
-            <span className="text-sm">
-              <span className="font-medium">Hide my identity from recruiters</span>
-              <span className="mt-0.5 block text-muted">
-                Your name, photo, employer names and links are withheld. Skills, seniority and history
-                stay visible so matching still works. Everything is revealed to a company the
-                moment you both say yes.
-              </span>
-            </span>
-          </label>
-          <Button type="submit" size="sm">
-            Save visibility
-          </Button>
-        </form>
-      </Card>
+  return (
+    <div className="mx-auto max-w-xl space-y-6 pb-4">
+      <PageHeader title="Settings" description="What you are looking for, who can see it, and your account." />
 
       {flags.candidateBoost ? (
-        <Card>
-          <CardHeader
-            title="Boost"
-            description={`€${CANDIDATE_BOOST_PRICE}/month. Search five job titles at once instead of one. Your likes also top the recruiter's queue.`}
-            action={profile.boostActive ? <Badge tone="brand">Active</Badge> : null}
-          />
-          <div className="space-y-4 p-5">
-            <p className="text-sm text-muted">
-              Boost changes where you sit in the queue, not whether you match. Recruiters still see
-              your score and can reorder at any time.
-              {profile.boostUntil ? ` Renews ${profile.boostUntil.toLocaleDateString()}.` : ""}
-            </p>
-            <form action={toggleBoost}>
-              <Button type="submit" tone={profile.boostActive ? "neutral" : "brand"} size="sm">
-                {profile.boostActive ? "Turn boost off" : "Turn boost on"}
-              </Button>
-            </form>
-          </div>
-        </Card>
+        <BoostCard
+          active={boosted}
+          until={profile.boostUntil}
+          price={CANDIDATE_BOOST_PRICE}
+          limit={desiredRoleLimit(true)}
+        />
       ) : null}
 
-      <Card>
-        <CardHeader title="How ordering works" description="Transparency about assisted by AI ranking." />
-        <div className="p-5">
-          <Alert tone="accent">{RANKING_DISCLOSURE}</Alert>
-        </div>
-      </Card>
+      <DiscoveryCard
+        values={{
+          availability: profile.availability,
+          remotePref: profile.remotePref,
+          workTypes: profile.workTypes,
+          desiredRoles: profile.desiredRoles,
+          salaryMin: profile.salaryMin,
+          salaryMax: profile.salaryMax,
+          salaryCurrency: profile.salaryCurrency,
+          roleLimit: desiredRoleLimit(boosted),
+        }}
+      />
+
+      <form action={setPrivacy}>
+        <SettingsSection
+          label="Who sees your name"
+          footnote="Your skills, seniority and history stay visible either way, so matching still works. Everything hidden is revealed to a company the moment you both say yes, and to nobody else."
+        >
+          <SettingsRow
+            label="Confidential mode"
+            description="Hides your name, photo, employers and links from companies until you match."
+            control={
+              <Toggle
+                name="confidential"
+                label="Confidential mode"
+                defaultChecked={profile.confidential}
+              />
+            }
+          />
+          <div className="px-5 py-4">
+            <button
+              type="submit"
+              className="rounded-full border border-border-strong px-4 py-2 text-sm font-semibold transition-colors hover:bg-surface-2"
+            >
+              Save
+            </button>
+          </div>
+        </SettingsSection>
+      </form>
+
+      <SettingsSection label="Your profile">
+        <SettingsRow
+          label="Photo, headline and history"
+          description="Your CV, skills, experience and certifications."
+          control={
+            <Link
+              href="/candidate/profile"
+              className="rounded-full border border-border-strong px-4 py-2 text-sm font-semibold transition-colors hover:bg-surface-2"
+            >
+              Edit
+            </Link>
+          }
+        />
+        <SettingsRow
+          label="Referrals"
+          description="Your code, and a free month for both of you when somebody joins."
+          control={
+            <Link
+              href="/candidate/referrals"
+              className="rounded-full border border-border-strong px-4 py-2 text-sm font-semibold transition-colors hover:bg-surface-2"
+            >
+              Open
+            </Link>
+          }
+        />
+      </SettingsSection>
 
       <ConsentPanel
         consents={[
@@ -109,7 +142,86 @@ export default async function CandidateSettingsPage() {
         ]}
       />
 
+      <SettingsSection label="How ordering works" footnote={RANKING_DISCLOSURE}>
+        <SettingsRow
+          label="Your queue is scored"
+          description="Every score is broken down on the card, dimension by dimension, so you can see what it was built from."
+        />
+      </SettingsSection>
+
+      <PasswordCard email={user.email} name={profile.fullName} />
+
+      <SettingsSection label="Help">
+        <SettingsRow
+          label="Help centre"
+          control={
+            <Link href="/help" className="text-sm font-semibold text-accent hover:underline">
+              Open
+            </Link>
+          }
+        />
+        <SettingsRow
+          label="Contact us"
+          control={
+            <Link href="/contact" className="text-sm font-semibold text-accent hover:underline">
+              Open
+            </Link>
+          }
+        />
+      </SettingsSection>
+
       <DangerZone />
+    </div>
+  );
+}
+
+/** The one card on the page that is trying to sell you something, and it looks like it. */
+function BoostCard({
+  active,
+  until,
+  price,
+  limit,
+}: {
+  active: boolean;
+  until: Date | null;
+  price: number;
+  limit: number;
+}) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-transparent bg-accent text-white shadow-[var(--shadow-pop)]">
+      <div className="p-6">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
+              {active ? "Boost is on" : "jinder Boost"}
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+              Be seen by more of the right people
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-white/85">
+              Look for {limit} job titles at once instead of one, and your likes sit at the top of the
+              queue a company works through. It changes where you sit, never whether you match:
+              companies still see your score and can reorder at any time.
+            </p>
+            {active && until ? (
+              <p className="mt-2 text-sm text-white/70">Renews {until.toLocaleDateString()}.</p>
+            ) : null}
+          </div>
+          <span aria-hidden className="text-3xl leading-none">
+            ♥
+          </span>
+        </div>
+
+        <form action={toggleBoost} className="mt-5 flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-accent transition-transform hover:-translate-y-0.5"
+          >
+            {active ? "Turn boost off" : `Turn boost on, €${price} a month`}
+          </button>
+          {!active ? <span className="text-sm text-white/75">Cancel whenever.</span> : null}
+        </form>
+      </div>
     </div>
   );
 }

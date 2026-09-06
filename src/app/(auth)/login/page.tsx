@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { logIn, type FormState } from "../actions";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { PasswordField } from "@/components/password-field";
 
 const initial: FormState = {};
 
@@ -20,9 +21,8 @@ export default function LoginPage() {
         <Field label="Email or username" required>
           <Input name="email" autoComplete="username" required placeholder="you@company.com" />
         </Field>
-        <Field label="Password" required>
-          <Input name="password" type="password" autoComplete="current-password" required />
-        </Field>
+        {/* View button, no meter: there is nothing useful to say about a password you already have. */}
+        <PasswordField required meter={false} autoComplete="current-password" />
         <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {pending ? "Logging in…" : "Log in"}
         </Button>
