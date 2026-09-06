@@ -194,33 +194,7 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={clsx(CONTROL, "min-h-24 resize-y", className)} {...props} />;
 }
 
-/**
- * The plain dropdown, for lists short enough not to need typing.
- *
- * appearance-none removed the browser's own arrow and nothing replaced it, so
- * these read as text boxes you could not type in. The chevron is drawn here
- * instead, the same one the Combobox uses, so every dropdown in the product
- * looks like the same control whether or not it is searchable.
- */
-export function Select({
-  className,
-  wrapperClassName,
-  ...props
-}: ComponentProps<"select"> & { wrapperClassName?: string }) {
-  return (
-    <span className={clsx("relative block", wrapperClassName)}>
-      <select className={clsx(CONTROL, "h-11 appearance-none pr-10", className)} {...props} />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-muted"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    </span>
-  );
-}
+export { Select } from "./select";
 
 // ------------------------------------------------------------ indicators
 

@@ -3,7 +3,13 @@
 import { searchLocations } from "@/lib/cities";
 import { Combobox } from "@/components/combobox";
 
-/** The location field, everywhere a place is typed. */
+/**
+ * The location field, everywhere a place is typed.
+ *
+ * It does not open on focus. There are 730 cities and a list of them means
+ * nothing until you have typed something, so the suggestions wait for you.
+ * The chevron still opens the full list for anybody who wants to browse it.
+ */
 export function LocationInput({
   name,
   defaultValue = "",
@@ -28,6 +34,7 @@ export function LocationInput({
       id={id}
       required={required}
       className={className}
+      openOnFocus={false}
     />
   );
 }

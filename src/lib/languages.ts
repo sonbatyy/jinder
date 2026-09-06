@@ -41,6 +41,7 @@ const SORTED = [...LANGUAGES].sort((a, b) => a.localeCompare(b));
  */
 export function searchLanguages(query: string, limit = 8): string[] {
   const q = query.trim().toLowerCase();
+  // No query means every language, most spoken first, for a panel that scrolls.
   if (!q) return LANGUAGES.slice(0, limit);
 
   const startsWith: string[] = [];

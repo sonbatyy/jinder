@@ -708,7 +708,6 @@ const BY_REGION: Record<string, string[]> = {
     "Bishkek, Kyrgyzstan",
     "Dushanbe, Tajikistan",
     "Ashgabat, Turkmenistan",
-    "Xian, China",
     "Tianjin, China",
     "Chongqing, China",
     "Suzhou, China",
@@ -718,7 +717,6 @@ const BY_REGION: Record<string, string[]> = {
     "Kunming, China",
     "Changsha, China",
     "Zhengzhou, China",
-    "Macau, China",
     "Taichung, Taiwan",
     "Hsinchu, Taiwan",
     "Daegu, South Korea",
@@ -736,7 +734,6 @@ const BY_REGION: Record<string, string[]> = {
     "Yogyakarta, Indonesia",
     "Semarang, Indonesia",
     "Makassar, Indonesia",
-    "Cebu, Philippines",
     "Davao, Philippines",
     "Quezon City, Philippines",
     "Dili, Timor-Leste",
@@ -772,6 +769,7 @@ export const LOCATIONS: string[] = [...NON_PLACES, ...CITIES];
  */
 export function searchLocations(query: string, limit = 8): string[] {
   const q = query.trim().toLowerCase();
+  // No query means the whole list, in order, for a panel that scrolls.
   if (!q) return LOCATIONS.slice(0, limit);
 
   const startsWithCity: string[] = [];

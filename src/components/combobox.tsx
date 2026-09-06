@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
+import { ChevronButton, FIELD_BOX, PANEL } from "@/components/dropdown";
 
 /**
  * One dropdown, used for every list long enough to need typing.
@@ -24,15 +25,21 @@ export function Combobox({
   className,
   /** Splits an option into a bold part and a grey part, on this separator. */
   splitOn = ",",
+  /**
+   * Whether landing in the box is enough to show the list. Off for places,
+   * where the list is 730 long and only means something once you have typed.
+   */
+  openOnFocus = true,
 }: {
   name: string;
-  search: (query: string) => string[];
+  search: (query: string, limit?: number) => string[];
   defaultValue?: string;
   placeholder?: string;
   id?: string;
   required?: boolean;
   className?: string;
   splitOn?: string | null;
+  openOnFocus?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
@@ -40,7 +47,14 @@ export function Combobox({
   const wrapRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
-  const matches = useMemo(() => (open ? search(value) : []), [value, open, search]);
+  /*
+    An empty box shows everything, scrolling, because the chevron is a request
+    to see the whole list rather than a sample of it. Typing narrows it.
+  */
+  const matches = useMemo(
+    () => (open ? search(value, value.trim() ? 60 : Number.MAX_SAFE_INTEGER) : []),
+    [value, open, search],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -84,12 +98,24 @@ export function Combobox({
 
   return (
     <div ref={wrapRef} className="relative">
+      {/*
+        The value posts from a hidden input and the visible box is nameless.
+        Safari decides a field called "location" is an address and plants its
+        own contact icon inside, which landed next to our chevron. A box with
+        no telling name gets no icon.
+      */}
+      <input type="hidden" name={name} value={value} />
+
       <input
         id={id}
-        name={name}
         value={value}
         required={required}
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        data-1p-ignore
+        data-lpignore="true"
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
@@ -101,34 +127,18 @@ export function Combobox({
           setOpen(true);
           setActive(0);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => openOnFocus && setOpen(true)}
         onKeyDown={onKeyDown}
-        className={clsx(
-          "h-11 w-full rounded-xl border border-border-strong bg-surface pl-4 pr-10 text-sm text-text",
-          "placeholder:text-faint transition-[border-color,box-shadow] duration-200",
-          "focus:border-[var(--brand-deep)] focus:outline-none focus:shadow-[0_0_0_3px_var(--brand-soft)]",
-          className,
-        )}
+        className={clsx(FIELD_BOX, "placeholder:text-faint", className)}
       />
 
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={open ? "Hide suggestions" : "Show suggestions"}
-        onMouseDown={(e) => {
-          e.preventDefault();
-          setOpen((v) => !v);
-        }}
-        className="absolute right-1 top-1 flex size-9 items-center justify-center rounded-lg text-muted transition-colors hover:text-text"
-      >
-        <Chevron open={open} />
-      </button>
+      <ChevronButton open={open} onToggle={() => setOpen((v) => !v)} />
 
       {open && matches.length ? (
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-surface py-1 shadow-[var(--shadow-pop)]"
+          className={PANEL}
         >
           {matches.map((entry, i) => {
             const [head, tail] = splitOn
@@ -159,23 +169,5 @@ export function Combobox({
         </ul>
       ) : null}
     </div>
-  );
-}
-
-/** The same mark the plain Select uses, so the two read as one control. */
-export function Chevron({ open = false }: { open?: boolean }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      aria-hidden
-      className={clsx("transition-transform duration-200", open && "rotate-180")}
-    >
-      <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }
