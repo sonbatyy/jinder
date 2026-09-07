@@ -6,6 +6,7 @@ import { getRoleQueue } from "@/lib/queries";
 import { Alert, Badge, ButtonLink, Card, CardHeader, EmptyState, PageHeader, ScoreRing } from "@/components/ui";
 import { CompanySubnav } from "@/components/company-subnav";
 import { RANKING_DISCLOSURE } from "@/lib/matching/ranking";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -82,7 +83,7 @@ export default async function CompanyDashboard() {
         {queues.length === 0 ? (
           <div className="p-5">
             <EmptyState
-              icon="＋"
+              icon={<SpotMark kind="plus" />}
               title="No open roles yet"
               description="A role account holds the requirements for one position and only receives candidates who fit it."
               action={<ButtonLink href="/company/roles/new">Create your first role</ButtonLink>}

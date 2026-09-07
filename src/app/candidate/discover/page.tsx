@@ -8,6 +8,7 @@ import { Alert, ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { SwipeDeck } from "./swipe-deck";
 import { ReferralBanner } from "@/components/referral-banner";
 import { pendingReferralFor } from "@/lib/referrals";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Discover roles" };
 
@@ -50,7 +51,7 @@ export default async function DiscoverPage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader
         title="Discover roles"
-        description="Swipe right on the ones you want. Nothing is sent until both sides say yes."
+        description="Swipe on whatever you like. Nothing is sent, nobody is told, until both sides say yes."
       />
 
       {referral ? (
@@ -73,8 +74,8 @@ export default async function DiscoverPage() {
 
       {cards.length === 0 ? (
         <EmptyState
-          icon="✧"
-          title="You're all caught up"
+          icon={<SpotMark kind="clock" />}
+          title="That is everyone, for now"
           description="No new roles match you right now. Broaden your preferences or add more skills and check back. New positions arrive daily."
           action={<ButtonLink href="/candidate/profile">Edit your profile</ButtonLink>}
         />

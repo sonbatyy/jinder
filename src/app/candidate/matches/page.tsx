@@ -4,7 +4,7 @@ import Link from "next/link";
 import { requireCandidate } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { Avatar, Badge, ButtonLink, Card, EmptyState, PageHeader, ScoreRing } from "@/components/ui";
-import { Heart } from "@/components/heart";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Your matches" };
 
@@ -33,8 +33,8 @@ export default async function CandidateMatchesPage() {
 
       {matches.length === 0 ? (
         <EmptyState
-          icon={<Heart size={26} />}
-          title="No matches yet"
+          icon={<SpotMark kind="heart" />}
+          title="Nobody has swiped back yet"
           description="When a company you liked likes you back, the chat opens here."
           action={<ButtonLink href="/candidate/discover">Find roles</ButtonLink>}
         />

@@ -28,7 +28,7 @@ export default async function RolesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Role accounts"
-        description="Each one is its own candidate list. The browse account has no requirements and sees everyone eligible."
+        description="One job, one queue, one set of requirements. They never mix."
         action={
           canCreate ? (
             <ButtonLink

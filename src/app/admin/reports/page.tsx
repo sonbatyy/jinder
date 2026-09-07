@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { resolveReport } from "../actions";
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Reports" };
 
@@ -18,7 +19,7 @@ export default async function ReportsPage() {
         <CardHeader title="Queue" description={`${reports.filter((r) => !r.resolved).length} open`} />
         {reports.length === 0 ? (
           <div className="p-5">
-            <EmptyState icon="✓" title="Nothing reported" description="A quiet moderation queue is a good sign." />
+            <EmptyState icon={<SpotMark kind="clock" />} title="Nothing reported" description="A quiet moderation queue is a good sign." />
           </div>
         ) : (
           <ul className="divide-y divide-[var(--border)]">

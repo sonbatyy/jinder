@@ -9,6 +9,7 @@ import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { BrowseFilters } from "./filters";
 import { BrowseSplit } from "./browse-split";
 import type { QueueItem } from "../roles/[roleId]/queue/queue-list";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Find candidates" };
 
@@ -69,7 +70,7 @@ export default async function BrowsePage({
         <Header plan={planById(ctx.company.plan).name} />
         {bar()}
         <EmptyState
-          icon="◷"
+          icon={<SpotMark kind="clock" />}
           title={`${asked.title} is ${asked.status.toLowerCase()}, so it has no queue`}
           description="A job only receives candidates while it is open. Open it and this becomes a ranked list of the people who fit it."
           action={<ButtonLink href={`/company/roles/${asked.id}`}>Open this job</ButtonLink>}
@@ -86,7 +87,7 @@ export default async function BrowsePage({
         <Header plan={planById(ctx.company.plan).name} />
         {bar()}
         <EmptyState
-          icon="＋"
+          icon={<SpotMark kind="plus" />}
           title={drafts > 0 ? "Your jobs are still drafts" : "No open jobs yet"}
           description={
             drafts > 0
@@ -135,7 +136,7 @@ export default async function BrowsePage({
 
       {items.length === 0 ? (
         <EmptyState
-          icon="◷"
+          icon={<SpotMark kind="clock" />}
           title="Nobody here yet"
           description={
             keenOnly
@@ -183,7 +184,7 @@ function Header({ plan }: { plan: string }) {
   return (
     <PageHeader
       title="Find candidates"
-      description="Pick a job to see who fits it, then read one person at a time."
+      description="Pick a job, see who fits it, read one person properly."
       action={
         <span className="rounded-full bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted">
           {plan} plan

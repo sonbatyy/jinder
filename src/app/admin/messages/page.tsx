@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { markMessageHandled } from "../actions";
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Contact inbox" };
 
@@ -31,7 +32,7 @@ export default async function ContactInboxPage() {
         <CardHeader title="Messages" description={`${open} waiting on a reply`} />
         {messages.length === 0 ? (
           <div className="p-5">
-            <EmptyState icon="✉" title="Nothing yet" description="Messages from the contact page appear here." />
+            <EmptyState icon={<SpotMark kind="inbox" />} title="Nothing yet" description="Messages from the contact page appear here." />
           </div>
         ) : (
           <ul className="divide-y divide-[var(--border)]">

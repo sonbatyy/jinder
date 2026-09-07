@@ -4,7 +4,7 @@ import { requireMembership } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { toPublicCandidate, candidateInclude } from "@/lib/queries";
 import { Avatar, Badge, ButtonLink, Card, EmptyState, PageHeader, ScoreRing } from "@/components/ui";
-import { Heart } from "@/components/heart";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Matches" };
 
@@ -30,8 +30,8 @@ export default async function CompanyMatchesPage() {
 
       {matches.length === 0 ? (
         <EmptyState
-          icon={<Heart size={26} />}
-          title="No matches yet"
+          icon={<SpotMark kind="heart" />}
+          title="Nobody has swiped back yet"
           description="When a candidate you liked likes the role back, the conversation opens here."
           action={<ButtonLink href="/company/roles">Work a queue</ButtonLink>}
         />

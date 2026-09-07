@@ -82,7 +82,7 @@ export default async function ProfilePage() {
       <div className="min-w-0 space-y-6">
         <PageHeader
           title="Your profile"
-          description="This is what a recruiter sees when your card comes up in their queue."
+          description="This is exactly what a company sees when your card comes up. Nothing more, nothing hidden."
         />
 
         {referral ? <ReferralBanner {...referral} /> : null}

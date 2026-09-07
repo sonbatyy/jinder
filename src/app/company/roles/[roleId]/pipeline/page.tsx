@@ -7,8 +7,8 @@ import { candidateInclude, toPublicCandidate } from "@/lib/queries";
 import { HIRING_STEPS, stageFor, stepOf, type HiringStep } from "@/lib/hiring-steps";
 import { addNote, moveCard } from "../../../actions";
 import { Alert, Avatar, Badge, ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
-import { Heart } from "@/components/heart";
 import { BackLink } from "@/components/back-link";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Shortlist" };
 
@@ -76,7 +76,7 @@ export default async function ShortlistPage({ params }: { params: Promise<{ role
 
       {rows.length === 0 ? (
         <EmptyState
-          icon={<Heart size={26} />}
+          icon={<SpotMark kind="heart" />}
           title="Nobody on the shortlist yet"
           description="Say yes to somebody in the queue and they land here, waiting on their answer."
           action={<ButtonLink href={`/company/browse?role=${roleId}`}>Open the queue</ButtonLink>}

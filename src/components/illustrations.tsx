@@ -2,9 +2,26 @@
   Inline SVG illustrations. No external assets, no image requests, and they
   inherit the palette tokens so they reskin with everything else.
 
-  Each one shows a real surface from the product rather than a generic blob:
-  the swipe card, the profile strength meter, the ranked queue, the chat.
+  Two kinds. The detailed ones draw a real surface from the product, the swipe
+  card, the strength meter, the ranked queue, the chat, and earn their place on
+  a page that is explaining something. The bold ones below them are almost all
+  shape and gradient, for the places where the job is to stop a scroll rather
+  than to teach anybody anything.
 */
+
+/** The signature wash, as an SVG fill. Same two colours the CSS uses. */
+function Wash({ id }: { id: string }) {
+  return (
+    <defs>
+      <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="var(--wash-from)" />
+        <stop offset="100%" stopColor="var(--wash-to)" />
+      </linearGradient>
+    </defs>
+  );
+}
+
+import { HEART_PATH } from "@/components/heart";
 
 function Frame({ children, label }: { children: React.ReactNode; label: string }) {
   return (
@@ -200,5 +217,173 @@ export function MatchIllustration() {
         <rect x="18" y="27" width="78" height="7" rx="3.5" fill="#fff" opacity="0.6" />
       </g>
     </Frame>
+  );
+}
+
+
+// ------------------------------------------------------------ the bold ones
+
+/**
+ * Two cards leaning into each other with the heart where they meet.
+ *
+ * The whole product in one shape: nothing happens until both sides move.
+ */
+export function BothSidesIllustration({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 420 300" role="img" aria-label="Two cards leaning together with a heart between them" className={className ?? "w-full"}>
+      <Wash id="wash-both" />
+
+      <g transform="rotate(-11 130 160)">
+        <rect x="42" y="46" width="164" height="208" rx="26" fill="url(#wash-both)" />
+        <rect x="66" y="82" width="92" height="12" rx="6" fill="#fff" opacity="0.85" />
+        <rect x="66" y="106" width="64" height="10" rx="5" fill="#fff" opacity="0.5" />
+        <rect x="66" y="142" width="116" height="10" rx="5" fill="#fff" opacity="0.35" />
+        <rect x="66" y="162" width="86" height="10" rx="5" fill="#fff" opacity="0.35" />
+      </g>
+
+      <g transform="rotate(11 290 160)">
+        <rect x="214" y="46" width="164" height="208" rx="26" fill="var(--surface)" stroke="var(--border-strong)" strokeWidth="2" />
+        <rect x="238" y="82" width="92" height="12" rx="6" fill="var(--accent-soft)" />
+        <rect x="238" y="106" width="64" height="10" rx="5" fill="var(--surface-2)" />
+        <rect x="238" y="142" width="116" height="10" rx="5" fill="var(--surface-2)" />
+        <rect x="238" y="162" width="86" height="10" rx="5" fill="var(--surface-2)" />
+      </g>
+
+      <g transform="translate(210 150)">
+        <circle r="46" fill="var(--surface)" />
+        <circle r="38" fill="url(#wash-both)" />
+        <g transform="translate(-17 -17) scale(1.42)">
+          <path d={HEART_PATH} fill="#fff" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * One shared inbox against one queue per job.
+ *
+ * The left is a pile, the right is sorted into lanes. It is the argument the
+ * product makes, drawn rather than written.
+ */
+export function QueueNotInboxIllustration({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 420 300" role="img" aria-label="A jumbled pile beside three tidy sorted lanes" className={className ?? "w-full"}>
+      <Wash id="wash-queue" />
+
+      {/* the pile */}
+      <g opacity="0.5">
+        {[
+          [22, 92, -8],
+          [36, 118, 6],
+          [18, 148, -4],
+          [40, 176, 9],
+          [24, 206, -6],
+        ].map(([x, y, r], i) => (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width="130"
+            height="26"
+            rx="13"
+            fill="var(--surface-2)"
+            stroke="var(--border-strong)"
+            strokeWidth="1.5"
+            transform={`rotate(${r} ${x + 65} ${y + 13})`}
+          />
+        ))}
+      </g>
+      <text x="88" y="70" textAnchor="middle" fill="var(--text-faint)" fontSize="15" fontWeight="600">
+        one inbox
+      </text>
+
+      {/* the divide */}
+      <line x1="196" y1="60" x2="196" y2="248" stroke="var(--border-strong)" strokeWidth="2" strokeDasharray="6 8" />
+
+      {/* the lanes */}
+      {[0, 1, 2].map((lane) => (
+        <g key={lane} transform={`translate(${228 + lane * 62} 92)`}>
+          <rect width="48" height="156" rx="16" fill="var(--surface-2)" />
+          {[0, 1, 2, 3].map((row) => (
+            <rect
+              key={row}
+              x="9"
+              y={14 + row * 36}
+              width="30"
+              height="24"
+              rx="9"
+              fill={row === 0 ? "url(#wash-queue)" : "var(--surface)"}
+              stroke={row === 0 ? "none" : "var(--border-strong)"}
+              strokeWidth="1.5"
+            />
+          ))}
+        </g>
+      ))}
+      <text x="322" y="70" textAnchor="middle" fill="var(--accent)" fontSize="15" fontWeight="700">
+        one queue per job
+      </text>
+    </svg>
+  );
+}
+
+/**
+ * A spot mark for an empty state: a soft disc with a shape on it.
+ *
+ * Empty states were carrying a text glyph, which renders in whatever symbol
+ * font the platform picks and looked like a missing character on half of them.
+ */
+export function SpotMark({
+  kind,
+  size = 72,
+}: {
+  kind: "heart" | "search" | "clock" | "plus" | "inbox";
+  size?: number;
+}) {
+  const glyph = {
+    heart: <path d={HEART_PATH} />,
+    search: (
+      <>
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m15.5 15.5 5 5" strokeLinecap="round" />
+      </>
+    ),
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 2" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" strokeLinecap="round" />,
+    inbox: (
+      <>
+        <path d="M3.5 12.5h4l1.5 3h6l1.5-3h4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M5 5.5h14l1.5 7v6h-17v-6Z" strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  }[kind];
+
+  return (
+    <span
+      aria-hidden
+      className="grid place-items-center rounded-full"
+      style={{
+        width: size,
+        height: size,
+        background: "var(--accent-soft)",
+        color: "var(--accent)",
+      }}
+    >
+      <svg
+        width={size * 0.44}
+        height={size * 0.44}
+        viewBox="0 0 24 24"
+        fill={kind === "heart" ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth={kind === "heart" ? 0 : 1.9}
+      >
+        {glyph}
+      </svg>
+    </span>
   );
 }

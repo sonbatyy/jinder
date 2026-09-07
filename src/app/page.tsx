@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { Badge, ButtonLink, Card, ScoreRing } from "@/components/ui";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
+import { BothSidesIllustration, QueueNotInboxIllustration } from "@/components/illustrations";
 import { appHome } from "@/lib/app-home";
 
 export default async function LandingPage() {
@@ -30,13 +31,13 @@ export default async function LandingPage() {
         */}
         <section className="mx-auto grid max-w-[1280px] items-center gap-14 px-6 py-20 lg:grid-cols-[1fr_0.85fr] lg:py-28">
           <div>
-            <Badge tone="brand">No applications. Ever.</Badge>
+            <Badge tone="brand">Nobody applies here</Badge>
             {/* Caps read larger than lower case, so the sizes step down a notch. */}
             <h1 className="display mt-5 max-w-[14ch] text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95]">
               Swipe your way to the right hire
             </h1>
             <p className="mt-6 max-w-lg text-xl leading-relaxed text-muted">
-              Both sides have to say yes. That is the whole product.
+              Both sides say yes, or nothing happens. That is the whole product.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <ButtonLink href="/signup" size="lg">
@@ -75,26 +76,52 @@ export default async function LandingPage() {
         </section>
 
         <section className="mx-auto max-w-[1280px] px-6 py-20">
-          <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
-            <h2 className="display text-3xl leading-[1.05] sm:text-4xl">
-              A job is a queue.
-              <br />
-              <span className="text-muted">Not an inbox</span>
-            </h2>
-            <p className="text-lg leading-relaxed text-muted">
-              Every open position gets its own account and sees only the people who fit it, ranked,
-              with the reasoning shown. A ServiceNow developer never lands in the product manager
-              pile, and nobody is ever rejected by a machine.
-            </p>
-          </div>
+          <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+            <div>
+              <h2 className="display text-3xl leading-[1.05] sm:text-4xl">
+                A job is a queue.
+                <br />
+                <span className="text-muted">Not an inbox</span>
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-muted">
+                Every open position gets its own account and sees only the people who fit it,
+                ranked, with the reasoning shown. A ServiceNow developer never lands in the product
+                manager pile, and nobody is ever turned down by a machine.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <ButtonLink href="/for-candidates" tone="neutral">
+                  I want a job
+                </ButtonLink>
+                <ButtonLink href="/for-companies" tone="neutral">
+                  I want to hire
+                </ButtonLink>
+              </div>
+            </div>
 
-          <div className="mt-12 flex flex-wrap gap-3">
-            <ButtonLink href="/for-candidates" tone="neutral">
-              How it works for candidates
-            </ButtonLink>
-            <ButtonLink href="/for-companies" tone="neutral">
-              How it works for companies
-            </ButtonLink>
+            <QueueNotInboxIllustration className="w-full max-w-lg lg:justify-self-end" />
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1280px] px-6 pb-24">
+          <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
+            <BothSidesIllustration className="w-full max-w-lg" />
+            <div>
+              <h2 className="display text-3xl leading-[1.05] sm:text-4xl">
+                A yes on its own
+                <br />
+                <span className="text-muted">does nothing</span>
+              </h2>
+              <p className="mt-5 text-lg leading-relaxed text-muted">
+                Swipe on whatever you like. Nothing is sent, nobody is told, and no inbox fills up.
+                The moment the other side swipes back, the chat opens and you are talking to a
+                person who already wants to talk to you.
+              </p>
+              <div className="mt-8">
+                <ButtonLink href="/signup" size="lg">
+                  Start swiping
+                </ButtonLink>
+              </div>
+            </div>
           </div>
         </section>
       </main>

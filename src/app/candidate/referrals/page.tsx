@@ -9,6 +9,7 @@ import { joinedViaReferral, referralProgress } from "@/lib/referrals";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
 import { Heart } from "@/components/heart";
 import { BackLink } from "@/components/back-link";
+import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Referrals" };
 
@@ -116,7 +117,7 @@ export default async function ReferralsPage() {
         {referrals.length === 0 ? (
           <div className="p-5">
             <EmptyState
-              icon="→"
+              icon={<SpotMark kind="heart" />}
               title="Nobody yet"
               description="Send your link to someone whose next role you'd want to hear about."
             />

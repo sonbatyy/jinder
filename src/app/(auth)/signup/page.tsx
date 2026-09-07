@@ -44,20 +44,20 @@ export default function SignupPage() {
           </p>
           <h2 className="mt-2 text-3xl font-semibold leading-tight tracking-tight">
             {tab === "candidate"
-              ? "One profile. Only the jobs that actually fit."
-              : "One account per company. One queue per open job."}
+              ? "Write it once. Never fill in another application form."
+              : "One job, one queue. They never mix."}
           </h2>
           <ul className="mt-6 space-y-3 text-sm leading-relaxed text-white/85">
             {(tab === "candidate"
               ? [
-                  "No applications. A company has to say yes too.",
+                  "Nobody applies. A company has to swipe back.",
                   "Every score is broken down, so you can see what it was built from.",
-                  "Confidential mode keeps your name off your card until you match.",
+                  "Look while employed. Your name stays off your card until you match.",
                 ]
               : [
-                  "Candidates who clear your bar, ranked, with the reasoning shown.",
-                  "Free while you run one job. It never expires.",
-                  "A conversation only opens when both sides said yes.",
+                  "People who clear your bar, ranked, with the reasoning shown.",
+                  "Free while you run one job, and it never expires.",
+                  "No cold outreach. A chat opens only when both sides said yes.",
                 ]
             ).map((line) => (
               <li key={line} className="flex gap-2.5">
