@@ -8,7 +8,6 @@ import { boostState } from "@/lib/boost";
 import { joinedViaReferral, referralProgress } from "@/lib/referrals";
 import { MIN_STRENGTH_TO_MATCH } from "@/lib/profile-strength";
 import { Heart } from "@/components/heart";
-import { BackLink } from "@/components/back-link";
 import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Referrals" };
@@ -34,7 +33,6 @@ export default async function ReferralsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <BackLink href="/candidate/settings" label="Settings" />
       <PageHeader
         title="Referrals"
         description={`Refer someone. The moment their profile reaches ${MIN_STRENGTH_TO_MATCH}%, you both get a free month of Boost, added to whatever you already have.`}
