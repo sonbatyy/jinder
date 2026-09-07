@@ -156,7 +156,14 @@ export function BrowseSplit({
 
       <div className="grid gap-5 lg:grid-cols-[22rem_1fr] lg:items-start">
         {/* The one you are reading, on the right, where there is room for it. */}
-        <div className="order-2 min-w-0 lg:sticky lg:top-24">
+        {/*
+          The profile scrolls inside its own pane and the decision bar is
+          pinned under it. The buttons used to sit at the very bottom of the
+          card, past the history and the whole score breakdown, so deciding on
+          somebody meant scrolling through everything about them first and the
+          controls were off screen the entire time you were reading.
+        */}
+        <div className="order-2 flex min-w-0 flex-col lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)]">
           {/*
             The card leaves the way it was decided, right for interested and
             left for passed, with the word stamped across it. A decision that
@@ -164,6 +171,7 @@ export function BrowseSplit({
             most decisions here are not matches, so most of them changed
             nothing on screen at all.
           */}
+          <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
           <AnimatePresence mode="wait" initial={false}>
             {open ? (
               <motion.div
@@ -218,74 +226,6 @@ export function BrowseSplit({
                       {!open.score.eligible ? <Badge tone="warn">below the bar</Badge> : null}
                     </>
                   }
-                  actions={
-                    canSwipe ? (
-                      passing ? (
-                        <div className="space-y-2">
-                          <p className="text-sm font-medium">Why are you passing? It helps them.</p>
-                          <div className="flex flex-wrap gap-2">
-                            {PASS_REASONS.map((reason) => (
-                              <button
-                                key={reason}
-                                type="button"
-                                disabled={pending}
-                                onClick={() => act("LEFT", reason)}
-                                className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
-                              >
-                                {reason}
-                              </button>
-                            ))}
-                            <button
-                              type="button"
-                              disabled={pending}
-                              onClick={() => act("LEFT")}
-                              className="rounded-lg px-2.5 py-1.5 text-xs text-faint hover:text-text"
-                            >
-                              Skip the reason
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            tone="neutral"
-                            size="sm"
-                            disabled={pending}
-                            onClick={() =>
-                              startTransition(async () => {
-                                const next = !(shortlisted[open.candidate.id] ?? open.shortlisted);
-                                setShortlisted((s) => ({ ...s, [open.candidate.id]: next }));
-                                await shortlistCandidate(openRole, open.candidate.id, next);
-                              })
-                            }
-                          >
-                            {(shortlisted[open.candidate.id] ?? open.shortlisted)
-                              ? "★ Shortlisted"
-                              : "☆ Shortlist"}
-                          </Button>
-                          <Button tone="neutral" size="sm" disabled={pending} onClick={() => setPassing(true)}>
-                            ✕ Pass
-                          </Button>
-                          <Button tone="like" size="sm" disabled={pending} onClick={() => act("RIGHT")}>
-                            <Heart size={15} />
-                            Interested
-                          </Button>
-                          {/* Undo sits where your hand already is, not only at the top. */}
-                          {lastCall ? (
-                            <Button
-                              tone="ghost"
-                              size="sm"
-                              disabled={pending}
-                              onClick={undo}
-                              title={`Put ${lastCall.name} back`}
-                            >
-                              ↺ Undo
-                            </Button>
-                          ) : null}
-                        </div>
-                      )
-                    ) : null
-                  }
                 />
               </motion.div>
             ) : (
@@ -297,6 +237,73 @@ export function BrowseSplit({
               </div>
             )}
           </AnimatePresence>
+          </div>
+
+          {open && canSwipe ? (
+            <div className="sticky bottom-0 z-20 mt-3 rounded-2xl border border-border bg-[var(--bg)]/95 p-3 backdrop-blur-md">
+              {passing ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Why are you passing? It helps them.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {PASS_REASONS.map((reason) => (
+                      <button
+                        key={reason}
+                        type="button"
+                        disabled={pending}
+                        onClick={() => act("LEFT", reason)}
+                        className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
+                      >
+                        {reason}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => act("LEFT")}
+                      className="rounded-lg px-2.5 py-1.5 text-xs text-faint hover:text-text"
+                    >
+                      Skip the reason
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    tone="neutral"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() =>
+                      startTransition(async () => {
+                        const next = !(shortlisted[open.candidate.id] ?? open.shortlisted);
+                        setShortlisted((sl) => ({ ...sl, [open.candidate.id]: next }));
+                        await shortlistCandidate(openRole, open.candidate.id, next);
+                      })
+                    }
+                  >
+                    {(shortlisted[open.candidate.id] ?? open.shortlisted) ? "★ Shortlisted" : "☆ Shortlist"}
+                  </Button>
+                  <Button tone="neutral" size="sm" disabled={pending} onClick={() => setPassing(true)}>
+                    ✕ Pass
+                  </Button>
+                  <Button tone="like" size="sm" disabled={pending} onClick={() => act("RIGHT")}>
+                    <Heart size={15} />
+                    Interested
+                  </Button>
+                  {lastCall ? (
+                    <Button
+                      tone="ghost"
+                      size="sm"
+                      disabled={pending}
+                      onClick={undo}
+                      title={`Put ${lastCall.name} back`}
+                    >
+                      ↺ Undo
+                    </Button>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          ) : null}
         </div>
 
         {/* The list you scan, on the left, where the eye starts. */}

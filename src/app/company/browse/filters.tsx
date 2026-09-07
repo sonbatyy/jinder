@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
+import { Heart } from "@/components/heart";
 
 /**
  * Two controls, and that is the whole bar.
@@ -25,6 +26,8 @@ export function BrowseFilters({
   selectedRole,
   sort = "fit",
   keenOnly = false,
+  likedOnly = false,
+  likedCount = 0,
   showEverything,
   hiddenCount = 0,
 }: {
@@ -33,6 +36,9 @@ export function BrowseFilters({
   selectedRole: string | null;
   sort?: string;
   keenOnly?: boolean;
+  likedOnly?: boolean;
+  /** How many of these people have already swiped on this job. */
+  likedCount?: number;
   showEverything?: boolean;
   hiddenCount?: number;
 }) {
@@ -82,11 +88,20 @@ export function BrowseFilters({
         </Control>
 
         <Control label="Looking">
-          <Segment on={!keenOnly} onClick={() => go({ keen: null })}>
+          <Segment on={!keenOnly && !likedOnly} onClick={() => go({ keen: null, liked: null })}>
             Anyone open
           </Segment>
-          <Segment on={keenOnly} onClick={() => go({ keen: "1" })}>
+          <Segment on={keenOnly} onClick={() => go({ keen: "1", liked: null })}>
             Actively looking
+          </Segment>
+          {/*
+            The warmest people in the queue, and they were only a small badge
+            on a row before. Somebody who has already said yes turns into a
+            match the moment you say it back.
+          */}
+          <Segment on={likedOnly} onClick={() => go({ liked: "1", keen: null })}>
+            <Heart size={11} className="mr-1" />
+            Liked you{likedCount > 0 ? ` (${likedCount})` : ""}
           </Segment>
         </Control>
 

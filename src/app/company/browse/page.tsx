@@ -28,6 +28,7 @@ export default async function BrowsePage({
     role?: string;
     sort?: string;
     keen?: string;
+    liked?: string;
     everything?: string;
   }>;
 }) {
@@ -47,16 +48,19 @@ export default async function BrowsePage({
 
   const sort = sp.sort === "newest" ? "newest" : "recommended";
   const keenOnly = sp.keen === "1";
+  const likedOnly = sp.liked === "1";
   const showEverything = sp.everything === "1";
   const canSwipe = can(ctx.role, "candidate.swipe");
 
-  const bar = (hiddenCount = 0) => (
+  const bar = (hiddenCount = 0, likedCount = 0) => (
     <BrowseFilters
       initial={sp}
       roles={roles}
       selectedRole={selected}
       sort={sp.sort}
       keenOnly={keenOnly}
+      likedOnly={likedOnly}
+      likedCount={likedCount}
       showEverything={showEverything}
       hiddenCount={hiddenCount}
     />
@@ -120,12 +124,16 @@ export default async function BrowsePage({
     items = toItems(queue.entries);
   }
 
-  if (keenOnly) items = items.filter((i) => i.candidate.availability === "ACTIVELY_LOOKING");
+  // Counted before either filter narrows the list, so the number on the chip
+  // is how many are waiting on you rather than how many survived a filter.
+  const likedCount = items.filter((i) => i.likedYou).length;
+  if (likedOnly) items = items.filter((i) => i.likedYou);
+  else if (keenOnly) items = items.filter((i) => i.candidate.availability === "ACTIVELY_LOOKING");
 
   return (
     <div className="space-y-5">
       <Header plan={planById(ctx.company.plan).name} />
-      {bar(hiddenCount)}
+      {bar(hiddenCount, likedCount)}
 
       <div>
         <p className="text-sm text-muted">
@@ -139,8 +147,10 @@ export default async function BrowsePage({
           icon={<SpotMark kind="clock" />}
           title="Nobody here yet"
           description={
-            keenOnly
-              ? "Nobody actively looking right now. Switch back to anyone open to see the rest."
+            likedOnly
+              ? "Nobody has swiped on this job yet. They will appear here the moment somebody does."
+              : keenOnly
+                ? "Nobody actively looking right now. Switch back to anyone open to see the rest."
               : hiddenCount > 0
                 ? `${hiddenCount} people sit below the bar your jobs set. Tick the box to judge them yourself.`
                 : "No candidate clears these jobs yet. Loosen a must have, or check back as new profiles arrive."
