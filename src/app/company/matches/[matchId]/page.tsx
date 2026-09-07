@@ -6,9 +6,9 @@ import { candidateInclude, roleInclude, toCandidateInput, toPublicCandidate, toR
 import { scoreMatch } from "@/lib/matching/engine";
 import { can, ROLE_LABELS } from "@/lib/rbac";
 import { Chat } from "@/components/chat";
-import { CandidateCard } from "@/components/candidate-card";
 import { addNote } from "../../actions";
 import { BackLink } from "@/components/back-link";
+import { Avatar, ButtonLink, Card, ScoreRing } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Conversation" };
 
@@ -73,30 +73,58 @@ export default async function CompanyMatchPage({
         />
       </div>
 
+      {/*
+        A summary and a way to the whole thing, rather than the whole thing.
+        The full card beside a conversation meant reading somebody's entire
+        history while trying to write them a sentence, and the two do not
+        belong on the same screen.
+      */}
       <aside className="space-y-4 lg:sticky lg:top-24">
-        <CandidateCard
-          candidate={person}
-          score={score}
-          actions={
-            can(ctx.membership.role, "candidate.note") ? (
-              <form action={addNote} className="flex gap-2">
-                <input type="hidden" name="roleId" value={role.id} />
-                <input type="hidden" name="candidateId" value={candidate.id} />
-                <input
-                  name="body"
-                  placeholder="Internal note for the team…"
-                  className="h-9 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
-                />
-                <button
-                  type="submit"
-                  className="h-9 rounded-xl border border-border-strong px-3 text-sm font-medium hover:bg-surface-2"
-                >
-                  Save
-                </button>
-              </form>
-            ) : null
-          }
-        />
+        <Card className="p-5">
+          <div className="flex items-start gap-3">
+            <Avatar name={person.displayName} src={person.photoUrl} size={48} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{person.displayName}</p>
+              <p className="truncate text-sm text-muted">{person.headline}</p>
+            </div>
+            <ScoreRing score={score.score} size={44} label={`${score.score} out of 100`} />
+          </div>
+
+          <p className="mt-3 text-sm text-muted">
+            Matched on <span className="font-medium text-text">{role.title}</span>.
+          </p>
+
+          <ButtonLink
+            href={`/company/candidates/${candidate.id}?role=${role.id}&from=match`}
+            tone="neutral"
+            size="sm"
+            className="mt-4 w-full"
+          >
+            See the full profile
+          </ButtonLink>
+        </Card>
+
+        {can(ctx.membership.role, "candidate.note") ? (
+          <Card className="p-5">
+            <p className="text-sm font-medium">Note for your team</p>
+            <p className="mt-0.5 text-sm text-muted">Only your team sees this, never the candidate.</p>
+            <form action={addNote} className="mt-3 flex gap-2">
+              <input type="hidden" name="roleId" value={role.id} />
+              <input type="hidden" name="candidateId" value={candidate.id} />
+              <input
+                name="body"
+                placeholder="What you took from the conversation…"
+                className="h-9 flex-1 rounded-xl border border-border bg-surface px-3 text-sm"
+              />
+              <button
+                type="submit"
+                className="h-9 rounded-xl border border-border-strong px-3 text-sm font-medium hover:bg-surface-2"
+              >
+                Save
+              </button>
+            </form>
+          </Card>
+        ) : null}
       </aside>
     </div>
   );

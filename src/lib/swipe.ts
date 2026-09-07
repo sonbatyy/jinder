@@ -7,13 +7,23 @@ import { scoreMatch } from "./matching/engine";
 import { candidateInclude, roleInclude, toCandidateInput, toRoleInput } from "./queries";
 import type { SwipeActor, SwipeDirection } from "@prisma/client";
 
-export type SwipeResult = {
-  matched: boolean;
-  matchId?: string;
-  roleTitle?: string;
-  companyName?: string;
-  candidateName?: string;
-};
+/**
+ * A discriminated union, so `matched: true` actually promises the rest.
+ *
+ * It used to be one shape with everything optional, which meant a caller that
+ * checked `matched` still could not reach `matchId` without the compiler
+ * shrugging. The names are only present on a match because there is nothing to
+ * announce without one.
+ */
+export type SwipeResult =
+  | { matched: false }
+  | {
+      matched: true;
+      matchId: string;
+      roleTitle: string;
+      companyName: string;
+      candidateName: string;
+    };
 
 /**
  * Records one swipe and, when both sides have said yes, opens the match and

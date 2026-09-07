@@ -8,7 +8,7 @@ import { planById } from "@/lib/plans";
 import { ButtonLink, EmptyState, PageHeader } from "@/components/ui";
 import { BrowseFilters } from "./filters";
 import { BrowseSplit } from "./browse-split";
-import type { QueueItem } from "../roles/[roleId]/queue/queue-list";
+import type { QueueItem } from "@/lib/queue-item";
 import { SpotMark } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Find candidates" };

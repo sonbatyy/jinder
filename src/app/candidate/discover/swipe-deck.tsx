@@ -9,6 +9,7 @@ import { MatchExplanation } from "@/components/match-explanation";
 import { Alert, Badge, Button, Card, ScoreRing } from "@/components/ui";
 import type { MatchScore } from "@/lib/matching/types";
 import { Heart } from "@/components/heart";
+import { MatchMoment } from "@/components/match-moment";
 
 export type RoleCardData = {
   id: string;
@@ -41,7 +42,11 @@ const SWIPE_THRESHOLD = 110;
 export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: boolean }) {
   const [index, setIndex] = useState(0);
   const [exit, setExit] = useState<"RIGHT" | "LEFT" | null>(null);
-  const [matchToast, setMatchToast] = useState<string | null>(null);
+  const [match, setMatch] = useState<{
+    matchId: string;
+    roleTitle: string;
+    companyName: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -64,7 +69,11 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
         const result = await swipeRole(roleId, direction);
         if (result && "error" in result && result.error) setError(result.error);
         else if (result && "matched" in result && result.matched)
-          setMatchToast(`It's a match. ${result.roleTitle} at ${result.companyName}`);
+          setMatch({
+            matchId: result.matchId,
+            roleTitle: result.roleTitle,
+            companyName: result.companyName,
+          });
         setIndex((i) => i + 1);
         setExpanded(false);
         setExit(null);
@@ -96,12 +105,6 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [commit]);
-
-  useEffect(() => {
-    if (!matchToast) return;
-    const t = setTimeout(() => setMatchToast(null), 7000);
-    return () => clearTimeout(t);
-  }, [matchToast]);
 
   if (!current) {
     return (
@@ -203,16 +206,15 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
         Drag the card, use ← / →, or press U to undo. {cards.length - index} roles left.
       </p>
 
-      {matchToast ? (
-        <div
-          role="status"
-          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-2xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-white shadow-[var(--shadow-pop)]"
-        >
-          {matchToast}{" "}
-          <Link href="/candidate/matches" className="underline">
-            Open chat
-          </Link>
-        </div>
+      {/* The same moment both sides get. Nothing else in here is celebrated. */}
+      {match ? (
+        <MatchMoment
+          name={match.companyName}
+          roleTitle={match.roleTitle}
+          matchId={match.matchId}
+          href={`/candidate/matches/${match.matchId}`}
+          onClose={() => setMatch(null)}
+        />
       ) : null}
     </div>
   );

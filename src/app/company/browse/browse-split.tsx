@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { clsx } from "clsx";
-import { recordProfileView, shortlistCandidate, swipeCandidate } from "@/app/company/actions";
+import { recordProfileView, shortlistCandidate, swipeCandidate, undoQueueSwipe } from "@/app/company/actions";
 import { CandidateCard } from "@/components/candidate-card";
 import { Heart } from "@/components/heart";
 import { Alert, Avatar, Badge, Button, ScoreRing } from "@/components/ui";
+import { MatchMoment } from "@/components/match-moment";
 import { HIRING_STEPS, stepOf } from "@/lib/hiring-steps";
-import type { QueueItem } from "../roles/[roleId]/queue/queue-list";
+import type { QueueItem } from "@/lib/queue-item";
 import type { PipelineStage } from "@prisma/client";
 
 const PASS_REASONS = [
@@ -40,10 +41,17 @@ export function BrowseSplit({
   const [handled, setHandled] = useState<Record<string, "RIGHT" | "LEFT">>({});
   const [shortlisted, setShortlisted] = useState<Record<string, boolean>>({});
   const [passing, setPassing] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [match, setMatch] = useState<{ name: string; roleTitle?: string; matchId: string } | null>(null);
+  /** The last decision, kept only long enough to offer taking it back. */
+  const [lastCall, setLastCall] = useState<
+    { id: string; name: string; direction: "RIGHT" | "LEFT"; roleId: string } | null
+  >(null);
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const open = items.find((i) => i.candidate.id === openId) ?? null;
+  // Somebody you have decided on leaves the list. Undo puts them back.
+  const remaining = items.filter((i) => !handled[i.candidate.id]);
+  const open = remaining.find((i) => i.candidate.id === openId) ?? null;
   const openRole = open?.roleId ?? roleId;
 
   const show = (item: QueueItem) => {
@@ -55,20 +63,79 @@ export function BrowseSplit({
   const act = (direction: "RIGHT" | "LEFT", reason?: string) => {
     if (!open) return;
     const id = open.candidate.id;
+    const name = open.candidate.displayName;
+    const role = openRole;
+    const title = open.roleTitle;
     setPassing(false);
+    setError(null);
     startTransition(async () => {
-      const result = await swipeCandidate(openRole, id, direction, reason);
+      const result = await swipeCandidate(role, id, direction, reason);
       setHandled((h) => ({ ...h, [id]: direction }));
-      if (result?.matched) setToast(`It's a match with ${result.candidateName}. The chat is open.`);
-      // Move on to the next person who has not been decided yet.
+      // Move on to the next person nobody has decided on yet.
       const rest = items.filter((i) => i.candidate.id !== id && !handled[i.candidate.id]);
       setOpenId(rest[0]?.candidate.id ?? null);
+
+      if (result?.matched) {
+        setLastCall(null);
+        setMatch({ name: result.candidateName, roleTitle: result.roleTitle ?? title, matchId: result.matchId });
+      } else {
+        setLastCall({ id, name, direction, roleId: role });
+      }
+    });
+  };
+
+  /** Put the last person back, both here and in the database. */
+  const undo = () => {
+    if (!lastCall) return;
+    const { id, roleId: role } = lastCall;
+    startTransition(async () => {
+      const result = await undoQueueSwipe(role);
+      if (!result.ok) {
+        setError(result.reason ?? "That one cannot be taken back.");
+        return;
+      }
+      setHandled((h) => {
+        const next = { ...h };
+        delete next[id];
+        return next;
+      });
+      setOpenId(id);
+      setLastCall(null);
+      setError(null);
     });
   };
 
   return (
     <div className="space-y-4">
-      {toast ? <Alert tone="ok">{toast}</Alert> : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+
+      {/* One line, one action: the decision you just made and a way back. */}
+      {lastCall ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-2 px-4 py-3">
+          <p className="text-sm">
+            <span className="font-semibold">{lastCall.name}</span>{" "}
+            {lastCall.direction === "RIGHT" ? "is on your shortlist." : "was passed on."}
+          </p>
+          <button
+            type="button"
+            onClick={undo}
+            disabled={pending}
+            className="ml-auto rounded-full border border-border-strong px-4 py-1.5 text-sm font-semibold transition-colors hover:bg-surface disabled:opacity-50"
+          >
+            {pending ? "Putting them back…" : "Undo"}
+          </button>
+        </div>
+      ) : null}
+
+      {match ? (
+        <MatchMoment
+          name={match.name}
+          roleTitle={match.roleTitle}
+          matchId={match.matchId}
+          href={`/company/matches/${match.matchId}`}
+          onClose={() => setMatch(null)}
+        />
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[22rem_1fr] lg:items-start">
         {/* The one you are reading, on the right, where there is room for it. */}
@@ -95,11 +162,7 @@ export function BrowseSplit({
               }
               actions={
                 canSwipe ? (
-                  handled[open.candidate.id] ? (
-                    <p className="text-sm text-muted">
-                      {handled[open.candidate.id] === "RIGHT" ? "Interest recorded" : "Passed"}
-                    </p>
-                  ) : passing ? (
+                  passing ? (
                     <div className="space-y-2">
                       <p className="text-sm font-medium">Why are you passing? It helps them.</p>
                       <div className="flex flex-wrap gap-2">
@@ -166,9 +229,8 @@ export function BrowseSplit({
 
         {/* The list you scan, on the left, where the eye starts. */}
         <ul className="order-1 space-y-1.5 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto lg:pr-1">
-          {items.map((item) => {
+          {remaining.map((item) => {
             const person = item.candidate;
-            const decided = handled[person.id];
             const isOpen = person.id === openId;
             const step = item.stage
               ? HIRING_STEPS.find((s) => s.key === stepOf(item.stage as PipelineStage, item.matched))
@@ -181,7 +243,6 @@ export function BrowseSplit({
                   aria-current={isOpen ? "true" : undefined}
                   className={clsx(
                     "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors",
-                    decided && "opacity-50",
                     isOpen
                       ? "border-[var(--accent)] bg-accent-soft"
                       : "border-border bg-surface hover:bg-surface-2",
