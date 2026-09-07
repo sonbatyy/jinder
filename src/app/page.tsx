@@ -54,16 +54,21 @@ export default async function LandingPage() {
           <HeroCard />
         </section>
 
-        <section className="border-t border-border bg-surface-2">
-          <div className="mx-auto grid max-w-[1280px] gap-10 px-6 py-16 sm:grid-cols-3">
+        {/*
+          The one band on the page that is not white. A page of pale surfaces
+          has nothing to stop a scroll, and three numbers on a saturated
+          ground is the cheapest way to buy that stop.
+        */}
+        <section className="wash">
+          <div className="mx-auto grid max-w-[1280px] gap-10 px-6 py-20 sm:grid-cols-3">
             {[
               { big: "0", small: "applications written, either side" },
               { big: "1", small: "queue per job, never one shared inbox" },
               { big: "100", small: "points of score, every one of them explained" },
             ].map((s) => (
               <div key={s.small}>
-                <p className="display text-5xl text-accent">{s.big}</p>
-                <p className="mt-2 max-w-[18rem] text-sm leading-relaxed text-muted">{s.small}</p>
+                <p className="display text-6xl leading-none">{s.big}</p>
+                <p className="mt-3 max-w-[18rem] text-sm leading-relaxed text-white/80">{s.small}</p>
               </div>
             ))}
           </div>

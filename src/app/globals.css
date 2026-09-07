@@ -68,6 +68,16 @@
   --blush: #f7cdd8;
   --mist: #cfe7f2;
 
+  /*
+    The signature wash. Rose into a warmer rose, both drawn from our own
+    accent rather than borrowed from anybody: it is deliberately not the
+    pink into orange a certain dating app is known for, because a gradient
+    that recognisable is that company's trade dress and not ours to wear.
+  */
+  --wash-from: #d8496b;
+  --wash-to: #a4315c;
+  --wash: linear-gradient(135deg, var(--wash-from), var(--wash-to));
+
   --ok: #1f6b52;
   --ok-soft: #dcefe7;
   --warn: #8a5a1d;
@@ -752,4 +762,68 @@ html.js [data-reveal-stagger].is-visible > * {
   font-weight: 400;
   letter-spacing: -0.045em;
   text-transform: uppercase;
+}
+
+
+/*
+  The signature wash, for the one or two places on a page that should stop
+  somebody scrolling. Used sparingly on purpose: a gradient everywhere is a
+  gradient nowhere.
+*/
+.wash {
+  background-image: var(--wash);
+  color: #fff;
+}
+.wash-text {
+  background-image: var(--wash);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/*
+  The round control a swipe app is expected to have: a ring you can hit with a
+  thumb, sized well past the 44px minimum, with the action's own colour.
+*/
+.swipe-control {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  color: var(--text-muted);
+  box-shadow: 0 8px 20px -12px rgb(21 41 74 / 0.4);
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.swipe-control:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.04);
+}
+.swipe-control:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.swipe-control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.swipe-control-pass:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.swipe-control-like {
+  width: 72px;
+  height: 72px;
+  border-color: transparent;
+  background-image: var(--wash);
+  color: #fff;
+  box-shadow: 0 14px 30px -14px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.swipe-control-undo:hover:not(:disabled) {
+  border-color: var(--tone-craft);
+  color: var(--tone-craft);
 }

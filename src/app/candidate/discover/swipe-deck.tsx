@@ -149,34 +149,58 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
         </AnimatePresence>
       </div>
 
-      <div className="mt-5 flex items-center justify-center gap-3">
-        <Button
-          tone="neutral"
-          size="lg"
-          className="flex-1"
+      {/*
+        Round controls under the deck, which is what a thumb expects from a
+        card you swipe. They are also the fallback for anybody not dragging:
+        every one of them has a keyboard route and a real label.
+      */}
+      <div className="mt-6 flex items-center justify-center gap-5">
+        <button
+          type="button"
+          onClick={undo}
+          disabled={pending}
+          aria-label="Undo the last swipe"
+          title="Undo (U)"
+          className="swipe-control swipe-control-undo"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+            <path d="M3 10h11a5 5 0 0 1 0 10H9" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="m7 6-4 4 4 4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
           onClick={() => commit("LEFT")}
           disabled={pending}
           aria-label="Pass on this role"
+          title="Pass (left arrow)"
+          className="swipe-control swipe-control-pass"
         >
-          ✕ Pass
-        </Button>
-        <Button tone="ghost" onClick={undo} disabled={pending} aria-label="Undo last swipe" title="Undo (U)">
-          ↺
-        </Button>
-        <Button
-          tone="like"
-          size="lg"
-          className="flex-1"
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+            <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
           onClick={() => commit("RIGHT")}
           disabled={pending || !canLike}
           aria-label="Express interest in this role"
+          title="Interested (right arrow)"
+          className="swipe-control swipe-control-like"
         >
-          <Heart size={15} />
-          Interested
-        </Button>
+          <Heart size={30} />
+        </button>
       </div>
-      <p className="mt-3 text-center text-xs text-faint">
-        Drag the card, use ← / → , or press U to undo. {cards.length - index} roles left.
+
+      <div className="mt-3 flex items-center justify-center gap-5 text-xs font-medium text-faint">
+        <span className="w-[60px] text-center">Undo</span>
+        <span className="w-[60px] text-center">Pass</span>
+        <span className="w-[72px] text-center text-accent">Interested</span>
+      </div>
+      <p className="mt-4 text-center text-xs text-faint">
+        Drag the card, use ← / →, or press U to undo. {cards.length - index} roles left.
       </p>
 
       {matchToast ? (

@@ -97,9 +97,10 @@ type ButtonSize = "sm" | "md" | "lg";
 const TONES: Record<ButtonTone, string> = {
   brand:
     "bg-brand text-[var(--brand-text)] border-transparent hover:bg-brand-strong hover:shadow-[0_14px_30px_-14px_rgb(26_79_122_/_0.55)]",
-  /* Expressing interest is the one warm action in the product. */
+  /* Expressing interest is the one warm action in the product, so it is the
+     one thing that wears the signature wash. */
   like:
-    "bg-[var(--accent)] text-white border-transparent hover:brightness-110 hover:shadow-[0_14px_30px_-14px_rgb(189_58_97_/_0.55)]",
+    "[background-image:var(--wash)] text-white border-transparent hover:brightness-110 hover:shadow-[0_14px_30px_-14px_rgb(189_58_97_/_0.55)]",
   neutral: "bg-transparent text-text hover:bg-surface-2 border-border-strong",
   ghost: "bg-transparent text-muted hover:text-text hover:bg-surface-2 border-transparent",
   danger: "bg-[var(--danger-soft)] text-[var(--danger)] hover:brightness-95 border-transparent",
