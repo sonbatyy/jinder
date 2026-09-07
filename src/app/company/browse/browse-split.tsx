@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { clsx } from "clsx";
 import { recordProfileView, shortlistCandidate, swipeCandidate, undoQueueSwipe } from "@/app/company/actions";
 import { CandidateCard } from "@/components/candidate-card";
@@ -10,6 +11,9 @@ import { MatchMoment } from "@/components/match-moment";
 import { HIRING_STEPS, stepOf } from "@/lib/hiring-steps";
 import type { QueueItem } from "@/lib/queue-item";
 import type { PipelineStage } from "@prisma/client";
+
+/** How long the card takes to leave, and the floor on showing the stamp. */
+const EXIT_MS = 360;
 
 const PASS_REASONS = [
   "Not enough experience for this level",
@@ -41,6 +45,8 @@ export function BrowseSplit({
   const [handled, setHandled] = useState<Record<string, "RIGHT" | "LEFT">>({});
   const [shortlisted, setShortlisted] = useState<Record<string, boolean>>({});
   const [passing, setPassing] = useState(false);
+  /** The card on its way out, and which way it went. */
+  const [leaving, setLeaving] = useState<"RIGHT" | "LEFT" | null>(null);
   const [match, setMatch] = useState<{ name: string; roleTitle?: string; matchId: string } | null>(null);
   /** The last decision, kept only long enough to offer taking it back. */
   const [lastCall, setLastCall] = useState<
@@ -68,8 +74,19 @@ export function BrowseSplit({
     const title = open.roleTitle;
     setPassing(false);
     setError(null);
+    setLeaving(direction);
     startTransition(async () => {
-      const result = await swipeCandidate(role, id, direction, reason);
+      /*
+        The exit runs for its own length whatever the server does. Clearing it
+        the moment the action resolved meant a fast response wiped the stamp
+        before anybody saw it, so the only feedback for most decisions, the
+        ones that are not matches, was a row quietly disappearing.
+      */
+      const [result] = await Promise.all([
+        swipeCandidate(role, id, direction, reason),
+        new Promise((r) => setTimeout(r, EXIT_MS)),
+      ]);
+      setLeaving(null);
       setHandled((h) => ({ ...h, [id]: direction }));
       // Move on to the next person nobody has decided on yet.
       const rest = items.filter((i) => i.candidate.id !== id && !handled[i.candidate.id]);
@@ -140,91 +157,146 @@ export function BrowseSplit({
       <div className="grid gap-5 lg:grid-cols-[22rem_1fr] lg:items-start">
         {/* The one you are reading, on the right, where there is room for it. */}
         <div className="order-2 min-w-0 lg:sticky lg:top-24">
-          {open ? (
-            <CandidateCard
-              key={open.candidate.id}
-              candidate={open.candidate}
-              score={open.score}
-              expanded
-              badges={
-                <>
-                  {open.roleTitle ? <Badge tone="trust">for {open.roleTitle}</Badge> : null}
-                  {open.boosted ? <Badge tone="brand">boosted</Badge> : null}
-                  {open.likedYou ? (
-                    <Badge tone="ok">
-                      <Heart size={11} className="mr-1" />
-                      liked this role
-                    </Badge>
-                  ) : null}
-                  {open.matched ? <Badge tone="ok">matched</Badge> : null}
-                  {!open.score.eligible ? <Badge tone="warn">below the bar</Badge> : null}
-                </>
-              }
-              actions={
-                canSwipe ? (
-                  passing ? (
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">Why are you passing? It helps them.</p>
-                      <div className="flex flex-wrap gap-2">
-                        {PASS_REASONS.map((reason) => (
-                          <button
-                            key={reason}
-                            type="button"
+          {/*
+            The card leaves the way it was decided, right for interested and
+            left for passed, with the word stamped across it. A decision that
+            produces no visible change reads as a click that did not land, and
+            most decisions here are not matches, so most of them changed
+            nothing on screen at all.
+          */}
+          <AnimatePresence mode="wait" initial={false}>
+            {open ? (
+              <motion.div
+                key={open.candidate.id}
+                initial={{ x: 0 }}
+                animate={
+                  leaving
+                    ? {
+                        x: leaving === "RIGHT" ? 420 : -420,
+                        rotate: leaving === "RIGHT" ? 8 : -8,
+                        scale: 0.94,
+                      }
+                    : { x: 0, rotate: 0, scale: 1 }
+                }
+                transition={{ duration: leaving ? EXIT_MS / 1000 : 0.24, ease: [0.16, 1, 0.3, 1] }}
+                className="relative"
+              >
+                {leaving ? (
+                  <motion.span
+                    initial={{ scale: 0.6, rotate: leaving === "RIGHT" ? -18 : 18 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 0.22, ease: "easeOut" }}
+                    aria-hidden
+                    className={clsx(
+                      "pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-2xl border-4 px-6 py-2",
+                      "display text-3xl leading-none",
+                      leaving === "RIGHT"
+                        ? "-rotate-12 border-[var(--accent)] text-accent"
+                        : "rotate-12 border-[var(--text-faint)] text-faint",
+                    )}
+                  >
+                    {leaving === "RIGHT" ? "Interested" : "Passed"}
+                  </motion.span>
+                ) : null}
+
+                <CandidateCard
+                  key={open.candidate.id}
+                  candidate={open.candidate}
+                  score={open.score}
+                  expanded
+                  badges={
+                    <>
+                      {open.roleTitle ? <Badge tone="trust">for {open.roleTitle}</Badge> : null}
+                      {open.boosted ? <Badge tone="brand">boosted</Badge> : null}
+                      {open.likedYou ? (
+                        <Badge tone="ok">
+                          <Heart size={11} className="mr-1" />
+                          liked this role
+                        </Badge>
+                      ) : null}
+                      {open.matched ? <Badge tone="ok">matched</Badge> : null}
+                      {!open.score.eligible ? <Badge tone="warn">below the bar</Badge> : null}
+                    </>
+                  }
+                  actions={
+                    canSwipe ? (
+                      passing ? (
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium">Why are you passing? It helps them.</p>
+                          <div className="flex flex-wrap gap-2">
+                            {PASS_REASONS.map((reason) => (
+                              <button
+                                key={reason}
+                                type="button"
+                                disabled={pending}
+                                onClick={() => act("LEFT", reason)}
+                                className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
+                              >
+                                {reason}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              disabled={pending}
+                              onClick={() => act("LEFT")}
+                              className="rounded-lg px-2.5 py-1.5 text-xs text-faint hover:text-text"
+                            >
+                              Skip the reason
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            tone="neutral"
+                            size="sm"
                             disabled={pending}
-                            onClick={() => act("LEFT", reason)}
-                            className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted hover:bg-surface-2 hover:text-text"
+                            onClick={() =>
+                              startTransition(async () => {
+                                const next = !(shortlisted[open.candidate.id] ?? open.shortlisted);
+                                setShortlisted((s) => ({ ...s, [open.candidate.id]: next }));
+                                await shortlistCandidate(openRole, open.candidate.id, next);
+                              })
+                            }
                           >
-                            {reason}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          disabled={pending}
-                          onClick={() => act("LEFT")}
-                          className="rounded-lg px-2.5 py-1.5 text-xs text-faint hover:text-text"
-                        >
-                          Skip the reason
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        tone="neutral"
-                        size="sm"
-                        disabled={pending}
-                        onClick={() =>
-                          startTransition(async () => {
-                            const next = !(shortlisted[open.candidate.id] ?? open.shortlisted);
-                            setShortlisted((s) => ({ ...s, [open.candidate.id]: next }));
-                            await shortlistCandidate(openRole, open.candidate.id, next);
-                          })
-                        }
-                      >
-                        {(shortlisted[open.candidate.id] ?? open.shortlisted)
-                          ? "★ Shortlisted"
-                          : "☆ Shortlist"}
-                      </Button>
-                      <Button tone="neutral" size="sm" disabled={pending} onClick={() => setPassing(true)}>
-                        ✕ Pass
-                      </Button>
-                      <Button tone="like" size="sm" disabled={pending} onClick={() => act("RIGHT")}>
-                        <Heart size={15} />
-                        Interested
-                      </Button>
-                    </div>
-                  )
-                ) : null
-              }
-            />
-          ) : (
-            <div className="rounded-2xl border border-dashed border-border-strong px-6 py-16 text-center">
-              <p className="font-medium">Nobody open</p>
-              <p className="mt-1 text-sm text-muted">
-                Pick somebody from the list to read them properly.
-              </p>
-            </div>
-          )}
+                            {(shortlisted[open.candidate.id] ?? open.shortlisted)
+                              ? "★ Shortlisted"
+                              : "☆ Shortlist"}
+                          </Button>
+                          <Button tone="neutral" size="sm" disabled={pending} onClick={() => setPassing(true)}>
+                            ✕ Pass
+                          </Button>
+                          <Button tone="like" size="sm" disabled={pending} onClick={() => act("RIGHT")}>
+                            <Heart size={15} />
+                            Interested
+                          </Button>
+                          {/* Undo sits where your hand already is, not only at the top. */}
+                          {lastCall ? (
+                            <Button
+                              tone="ghost"
+                              size="sm"
+                              disabled={pending}
+                              onClick={undo}
+                              title={`Put ${lastCall.name} back`}
+                            >
+                              ↺ Undo
+                            </Button>
+                          ) : null}
+                        </div>
+                      )
+                    ) : null
+                  }
+                />
+              </motion.div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border-strong px-6 py-16 text-center">
+                <p className="font-medium">Nobody left in this queue</p>
+                <p className="mt-1 text-sm text-muted">
+                  You have been through everybody here. Undo the last one, or pick another job.
+                </p>
+              </div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* The list you scan, on the left, where the eye starts. */}
