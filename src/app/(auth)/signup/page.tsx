@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { clsx } from "clsx";
 import { signUpCandidate, signUpCompany, type FormState } from "../actions";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
@@ -13,23 +13,39 @@ type Tab = "candidate" | "company";
 
 export default function SignupPage() {
   const [tab, setTab] = useState<Tab>("candidate");
-  const referralRef = useRef<HTMLInputElement>(null);
 
-  // Prefill from /signup?ref=CODE without pulling in a Suspense boundary.
-  useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get("ref");
-    if (code && referralRef.current) referralRef.current.value = code.toUpperCase();
-  }, [tab]);
+  /*
+    Every field is controlled.
 
-  // Mirrored only so the strength meter can refuse a password built out of the
-  // person's own name or address. Nothing is sent from here.
+    They used to be half and half: a value on the username and nothing on the
+    others, even though all of them already had an onChange feeding the
+    password meter. React reconciles the two forms position by position when
+    the tab flips, so the candidate username lined up against the company name
+    and one controlled input turned into an uncontrolled one, which is what the
+    console was complaining about. Controlled throughout, and a key on each
+    form so the switch remounts rather than reuses, settles both.
+  */
   const [candidateName, setCandidateName] = useState("");
   const [candidateUser, setCandidateUser] = useState("");
-  const [companyUser, setCompanyUser] = useState("");
   const [candidateEmail, setCandidateEmail] = useState("");
+  const [referral, setReferral] = useState("");
+
   const [companyContact, setCompanyContact] = useState("");
+  const [companyUser, setCompanyUser] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [companyEmail, setCompanyEmail] = useState("");
+
+  const handle = (v: string) => v.toLowerCase().replace(/[^a-z0-9._-]/g, "");
+
+  /*
+    Prefill from /signup?ref=CODE after mount rather than during render. The
+    server has no address bar, so reading it while rendering would hand React
+    a different first render than the HTML it is hydrating.
+  */
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("ref");
+    if (code) setReferral(code.toUpperCase());
+  }, []);
 
   const [candidateState, candidateAction, candidatePending] = useActionState(signUpCandidate, initial);
   const [companyState, companyAction, companyPending] = useActionState(signUpCompany, initial);
@@ -102,7 +118,7 @@ export default function SignupPage() {
       </div>
 
       {tab === "candidate" ? (
-        <form action={candidateAction} className="mt-5 grid gap-4 sm:grid-cols-2">
+        <form key="candidate" action={candidateAction} className="mt-5 grid gap-4 sm:grid-cols-2">
           {candidateState.error ? <Alert tone="danger">{candidateState.error}</Alert> : null}
           <Field label="Full name" required>
             <Input
@@ -110,6 +126,7 @@ export default function SignupPage() {
               required
               autoComplete="name"
               placeholder="Amina Haddad"
+              value={candidateName}
               onChange={(e) => setCandidateName(e.target.value)}
             />
           </Field>
@@ -120,7 +137,7 @@ export default function SignupPage() {
               autoComplete="username"
               placeholder="amina"
               value={candidateUser}
-              onChange={(e) => setCandidateUser(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))}
+              onChange={(e) => setCandidateUser(handle(e.target.value))}
             />
           </Field>
           <Field label="Email" required>
@@ -130,6 +147,7 @@ export default function SignupPage() {
               required
               autoComplete="email"
               placeholder="you@example.com"
+              value={candidateEmail}
               onChange={(e) => setCandidateEmail(e.target.value)}
             />
           </Field>
@@ -141,7 +159,13 @@ export default function SignupPage() {
           />
           </div>
           <Field label="Referral code" hint="Optional. You and your referrer both get a free month.">
-            <Input ref={referralRef} name="referral" placeholder="ABCD1234" className="font-mono uppercase" />
+            <Input
+              name="referral"
+              placeholder="ABCD1234"
+              className="font-mono uppercase"
+              value={referral}
+              onChange={(e) => setReferral(e.target.value.toUpperCase())}
+            />
           </Field>
           <div className="sm:col-span-2">
             <ConsentCheckbox />
@@ -151,7 +175,7 @@ export default function SignupPage() {
           </Button>
         </form>
       ) : (
-        <form action={companyAction} className="mt-5 grid gap-4 sm:grid-cols-2">
+        <form key="company" action={companyAction} className="mt-5 grid gap-4 sm:grid-cols-2">
           {companyState.error ? <Alert tone="danger">{companyState.error}</Alert> : null}
           <Field label="Your name" required>
             <Input
@@ -159,6 +183,7 @@ export default function SignupPage() {
               required
               autoComplete="name"
               placeholder="Jordan Reyes"
+              value={companyContact}
               onChange={(e) => setCompanyContact(e.target.value)}
             />
           </Field>
@@ -168,6 +193,7 @@ export default function SignupPage() {
               required
               autoComplete="organization"
               placeholder="Northwind"
+              value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
             />
           </Field>
@@ -178,7 +204,7 @@ export default function SignupPage() {
               autoComplete="username"
               placeholder="jordan"
               value={companyUser}
-              onChange={(e) => setCompanyUser(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""))}
+              onChange={(e) => setCompanyUser(handle(e.target.value))}
             />
           </Field>
           <Field label="Work email" required hint="We use the domain to verify your company later.">
@@ -188,6 +214,7 @@ export default function SignupPage() {
               required
               autoComplete="email"
               placeholder="you@company.com"
+              value={companyEmail}
               onChange={(e) => setCompanyEmail(e.target.value)}
             />
           </Field>
