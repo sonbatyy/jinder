@@ -165,7 +165,7 @@ export const FAQ: FaqCategory[] = [
       {
         audience: "both",
         q: "When does the chat open?",
-        a: "The instant both sides have swiped right. Neither side can message the other before that, which is the whole point: every conversation on jinder starts with two people who already said yes.",
+        a: "The instant both sides have swiped right. Neither side can message the other before that, which is the whole point: every conversation on RCRUT starts with two people who already said yes.",
       },
       {
         audience: "company",
@@ -193,7 +193,7 @@ export const FAQ: FaqCategory[] = [
     entries: [
       {
         audience: "candidate",
-        q: "Does jinder cost candidates anything?",
+        q: "Does RCRUT cost candidates anything?",
         a: "No. Profiles, matching, chat, confidential mode, export and deletion are all free and always will be. Boost is the only paid thing on the candidate side and it is entirely optional.",
       },
       {

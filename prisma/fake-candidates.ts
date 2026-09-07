@@ -223,8 +223,17 @@ async function main() {
 
   for (let i = 0; i < count; i += 1) {
     const r = rng(0xbeef + i * 7919);
-    const email = `tester${String(i + 1).padStart(3, "0")}@jinder.test`;
-    if (await db.user.findUnique({ where: { email }, select: { id: true } })) continue;
+    const handle = `tester${String(i + 1).padStart(3, "0")}`;
+    const email = `${handle}@rcrut.test`;
+    // The username is the identity here, not the address: the crowd generated
+    // before the rename still carries the old domain and must not be doubled.
+    if (
+      await db.user.findFirst({
+        where: { OR: [{ username: handle }, { email }, { email: `${handle}@jinder.test` }] },
+        select: { id: true },
+      })
+    )
+      continue;
 
     const discipline = pick(r, DISCIPLINES);
     const tier = SENIORITY[Math.min(SENIORITY.length - 1, Math.floor(r() * SENIORITY.length))];
@@ -260,7 +269,7 @@ async function main() {
     const user = await db.user.create({
       data: {
         email,
-        username: `tester${String(i + 1).padStart(3, "0")}`,
+        username: handle,
         passwordHash,
         type: "CANDIDATE",
         emailVerified: true,

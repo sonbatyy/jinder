@@ -6,7 +6,7 @@ import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
   title: "Contact us",
-  description: "Talk to the jinder team about your account, your hiring, billing, or your data.",
+  description: "Talk to the RCRUT team about your account, your hiring, billing, or your data.",
 };
 
 const CHANNELS = [

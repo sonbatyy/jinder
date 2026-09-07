@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { db } from "./db";
 import type { UserType } from "@prisma/client";
 
-const COOKIE = "jinder_session";
+const COOKIE = "rcrut_session";
 const MAX_AGE = 60 * 60 * 24 * 30;
 
 function secret() {

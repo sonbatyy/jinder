@@ -223,7 +223,7 @@ function ConsentCheckbox() {
     <label className="flex gap-2.5 rounded-xl border border-border bg-surface p-3 text-xs leading-relaxed text-muted">
       <input type="checkbox" name="consent" required className="mt-0.5 size-4 shrink-0 accent-[var(--brand)]" />
       <span>
-        I accept the terms and consent to jinder processing my data to produce matches. Ordering is
+        I accept the terms and consent to RCRUT processing my data to produce matches. Ordering is
         assisted by AI and advisory only. A human always makes the final decision, and I can export or delete
         my data at any time.
       </span>

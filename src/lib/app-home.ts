@@ -12,7 +12,7 @@ export async function appHome(): Promise<{ href: string; label: string } | null>
   const user = await getCurrentUser();
   if (!user) return null;
 
-  if (user.type === "CANDIDATE") return { href: "/candidate/discover", label: "Back to jinder" };
-  if (user.type === "ADMIN") return { href: "/admin", label: "Back to jinder" };
-  return { href: "/company/browse", label: "Back to jinder" };
+  if (user.type === "CANDIDATE") return { href: "/candidate/discover", label: "Back to RCRUT" };
+  if (user.type === "ADMIN") return { href: "/admin", label: "Back to RCRUT" };
+  return { href: "/company/browse", label: "Back to RCRUT" };
 }

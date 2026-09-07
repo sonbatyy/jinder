@@ -57,7 +57,7 @@ export function DiscoveryCard({ values }: { values: DiscoveryValues }) {
       {visible ? <input type="hidden" name="availability" value={openness} /> : null}
 
       <SettingsSection
-        label="Show me on jinder"
+        label="Show me on RCRUT"
         footnote={
           visible
             ? "Roles that fit you can see your card and swipe on it. You can hide instead of leaving, from the bottom of this page."

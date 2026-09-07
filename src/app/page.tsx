@@ -31,10 +31,9 @@ export default async function LandingPage() {
         <section className="mx-auto grid max-w-[1280px] items-center gap-14 px-6 py-20 lg:grid-cols-[1fr_0.85fr] lg:py-28">
           <div>
             <Badge tone="brand">No applications. Ever.</Badge>
-            <h1 className="mt-5 text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
-              Swipe your way
-              <br />
-              to the right hire.
+            {/* Caps read larger than lower case, so the sizes step down a notch. */}
+            <h1 className="display mt-5 max-w-[14ch] text-[clamp(2.6rem,6vw,4.5rem)] leading-[0.95]">
+              Swipe your way to the right hire
             </h1>
             <p className="mt-6 max-w-lg text-xl leading-relaxed text-muted">
               Both sides have to say yes. That is the whole product.
@@ -63,7 +62,7 @@ export default async function LandingPage() {
               { big: "100", small: "points of score, every one of them explained" },
             ].map((s) => (
               <div key={s.small}>
-                <p className="text-5xl font-semibold tracking-tight text-accent">{s.big}</p>
+                <p className="display text-5xl text-accent">{s.big}</p>
                 <p className="mt-2 max-w-[18rem] text-sm leading-relaxed text-muted">{s.small}</p>
               </div>
             ))}
@@ -72,10 +71,10 @@ export default async function LandingPage() {
 
         <section className="mx-auto max-w-[1280px] px-6 py-20">
           <div className="grid gap-10 lg:grid-cols-2 lg:items-center">
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+            <h2 className="display text-3xl leading-[1.05] sm:text-4xl">
               A job is a queue.
               <br />
-              <span className="text-muted">Not an inbox.</span>
+              <span className="text-muted">Not an inbox</span>
             </h2>
             <p className="text-lg leading-relaxed text-muted">
               Every open position gets its own account and sees only the people who fit it, ranked,

@@ -247,7 +247,7 @@ export function PublicFooter() {
         </div>
 
         <p className="mt-10 border-t border-border pt-6 text-xs leading-relaxed text-faint">
-          Ordering on jinder is computed with AI and is advisory only. A human always makes the
+          Ordering on RCRUT is computed with AI and is advisory only. A human always makes the
           hiring decision, no candidate is ever rejected automatically, and you can export or delete
           your data at any time from your settings.
         </p>

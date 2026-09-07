@@ -40,7 +40,7 @@ export function BoostCard({
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/70">
-              {active ? `Boost is on · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "jinder Boost"}
+              {active ? `Boost is on · ${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "RCRUT Boost"}
             </p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight">
               Be seen by more of the right people

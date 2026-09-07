@@ -28,10 +28,10 @@ const identifierSchema = z
 /**
  * Usernames. Lowercase, letters, digits, dots, dashes and underscores, because
  * anything else is a support ticket waiting to happen. Reserved words are the
- * ones that would read as jinder speaking rather than a person.
+ * ones that would read as RCRUT speaking rather than a person.
  */
 const RESERVED = new Set([
-  "admin", "administrator", "jinder", "support", "help", "root", "system",
+  "admin", "administrator", "rcrut", "recruit", "support", "help", "root", "system",
   "moderator", "staff", "team", "official", "security", "billing", "api",
 ]);
 

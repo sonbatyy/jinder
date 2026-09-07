@@ -1,6 +1,6 @@
 {
-  "name": "jinder",
-  "short_name": "jinder",
+  "name": "RCRUT",
+  "short_name": "RCRUT",
   "description": "Swipe based job matching for candidates and hiring teams.",
   "start_url": "/",
   "display": "standalone",

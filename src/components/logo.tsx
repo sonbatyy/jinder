@@ -2,13 +2,16 @@ import { clsx } from "clsx";
 import { HEART_PATH } from "@/components/heart";
 
 /**
- * A heart on a rose tile, with a blush card peeking out behind it
- * as a nod to the second card in the deck. Both colours are palette tokens, so
- * the mark reskins with the rest of the app.
+ * A heart on a rose tile, with a blush card peeking out behind it as a nod to
+ * the second card in the deck, and the wordmark beside it.
+ *
+ * The name drops its vowels, so it is set the way names like that are set:
+ * uppercase, one very heavy weight, tracked tight enough that the letters read
+ * as a single block rather than five separate ones.
  */
 export function Logo({ className, mark = true }: { className?: string; mark?: boolean }) {
   return (
-    <span className={clsx("inline-flex items-center gap-2 font-semibold tracking-tight", className)}>
+    <span className={clsx("inline-flex items-center gap-2", className)}>
       {mark ? (
         <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden className="shrink-0">
           <rect x="10" y="6" width="48" height="48" rx="13" fill="var(--blush)" />
@@ -19,7 +22,7 @@ export function Logo({ className, mark = true }: { className?: string; mark?: bo
           </g>
         </svg>
       ) : null}
-      <span className="text-lg">jinder</span>
+      <span className="wordmark text-xl leading-none">RCRUT</span>
     </span>
   );
 }

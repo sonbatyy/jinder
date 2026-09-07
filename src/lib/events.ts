@@ -14,10 +14,10 @@ export type RealtimeEvent =
   | { kind: "notification"; notificationId: string }
   | { kind: "meeting"; matchId: string };
 
-const globalForBus = globalThis as unknown as { jinderBus?: EventEmitter };
-const bus = globalForBus.jinderBus ?? new EventEmitter();
+const globalForBus = globalThis as unknown as { rcrutBus?: EventEmitter };
+const bus = globalForBus.rcrutBus ?? new EventEmitter();
 bus.setMaxListeners(0);
-if (process.env.NODE_ENV !== "production") globalForBus.jinderBus = bus;
+if (process.env.NODE_ENV !== "production") globalForBus.rcrutBus = bus;
 
 const channel = (userId: string) => `user:${userId}`;
 

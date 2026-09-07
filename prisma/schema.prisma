@@ -1,4 +1,4 @@
-// jinder — swipe-based job matching
+// RCRUT — swipe-based job matching
 // Data model per spec §7. Relational, PostgreSQL.
 
 generator client {

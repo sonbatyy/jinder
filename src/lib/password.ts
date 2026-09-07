@@ -34,7 +34,7 @@ const COMMON = new Set([
   "letmein", "welcome", "welcome1", "admin", "admin123", "administrator",
   "iloveyou", "monkey", "dragon", "sunshine", "princess", "football",
   "abc123", "111111", "000000", "654321", "trustno1", "changeme",
-  "jinder", "jinder123", "tinder", "tinder123", "linkedin", "recruiter",
+  "rcrut", "rcrut123", "recruit", "recruit123", "tinder", "tinder123", "linkedin", "recruiter",
 ]);
 
 const KEYBOARD_RUNS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "azertyuiop", "qsdfghjklm", "1234567890"];

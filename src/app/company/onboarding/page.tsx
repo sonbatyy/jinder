@@ -22,7 +22,7 @@ export default async function CompanyOnboardingPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        title={`Welcome to jinder, ${company.name}`}
+        title={`Welcome to RCRUT, ${company.name}`}
         description="Two questions and you are in. You can change either answer afterwards."
       />
       <CompanyOnboardingFlow companyName={company.name} />

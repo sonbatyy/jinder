@@ -206,7 +206,7 @@ export function CheckoutFlow({
             <Card>
               <CardHeader
                 title="Payment"
-                description="In production this step is hosted by Stripe, so card details never reach jinder's servers."
+                description="In production this step is hosted by Stripe, so card details never reach RCRUT's servers."
               />
               <div className="space-y-4 p-5">
                 <p className="text-sm text-muted">

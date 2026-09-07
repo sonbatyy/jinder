@@ -14,7 +14,7 @@ export default function LoginPage() {
   return (
     <Card className="mx-auto max-w-md p-6 sm:p-8">
       <h1 className="text-xl font-semibold tracking-tight">Welcome back</h1>
-      <p className="mt-1 text-sm text-muted">Log in to your jinder account.</p>
+      <p className="mt-1 text-sm text-muted">Log in to your RCRUT account.</p>
 
       <form action={action} className="mt-6 space-y-4">
         {state.error ? <Alert tone="danger">{state.error}</Alert> : null}

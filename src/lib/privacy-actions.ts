@@ -112,7 +112,7 @@ export async function deleteMyAccount() {
       where: { id: user.id },
       data: {
         status: "DELETED",
-        email: `deleted+${user.id}@jinder.invalid`,
+        email: `deleted+${user.id}@RCRUT.invalid`,
         passwordHash: "",
       },
     });

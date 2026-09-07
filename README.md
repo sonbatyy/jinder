@@ -1,4 +1,4 @@
-# jinder
+# RCRUT
 
 Swipe based job matching. Candidates build one rich professional profile. Every open
 position gets its **own role account** and receives only the candidates who fit it,
@@ -68,7 +68,7 @@ on `password123`.
 
 The rest of the seed is the supporting cast, still on `password123`: seven more
 candidates at `@example.com`, `recruiter@northwind.com`,
-`viewer@northwind.com`, and `admin@jinder.app` for the platform admin.
+`viewer@northwind.com`, and `admin@rcrut.app` for the platform admin.
 
 ---
 

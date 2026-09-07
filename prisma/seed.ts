@@ -87,7 +87,7 @@ async function main() {
 
   console.log("Admin…");
   await db.user.create({
-    data: { email: "admin@jinder.app", passwordHash, type: "ADMIN", emailVerified: true },
+    data: { email: "admin@rcrut.app", passwordHash, type: "ADMIN", emailVerified: true },
   });
 
   // ---------------------------------------------------------------- candidates
@@ -828,7 +828,7 @@ Seed complete.
     Candidates   tomas, wei (confidential), sofia, kofi, lea, marcus, priya
                  (all @example.com)
     Company      recruiter@northwind.com (Hiring manager), viewer@northwind.com (Observer)
-    Platform     admin@jinder.app
+    Platform     admin@rcrut.app
 
   For one login per kind of person (owner, hiring lead, hiring manager,
   observer, a free plan owner and a candidate), run:

@@ -77,7 +77,7 @@ export const PLANS: PlanSpec[] = [
     tagline: "Ten jobs, fifteen seats",
     bestFor: "A team hiring continuously",
     detail:
-      "Ten jobs and fifteen seats, which is where most teams settle once hiring never really stops. This is also the first plan that lets you search the whole of jinder rather than only the queues your jobs produce, which is what you want when you are hiring for something you have not written down yet.",
+      "Ten jobs and fifteen seats, which is where most teams settle once hiring never really stops. Ten queues running side by side, each scoring its own people, and one combined list when you want to work all of them in a single pass.",
     features: [
       "10 open jobs at once",
       "15 seats, then €49 each",

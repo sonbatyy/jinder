@@ -123,7 +123,7 @@ export default async function CandidateSettingsPage() {
           {
             kind: "DATA_PROCESSING",
             label: "Process my data to produce matches",
-            body: "Required to use jinder. Withdrawing this closes your account.",
+            body: "Required to use RCRUT. Withdrawing this closes your account.",
             granted: latest.get("DATA_PROCESSING") ?? true,
             locked: true,
           },
@@ -155,7 +155,7 @@ export default async function CandidateSettingsPage() {
 
       {/*
         These two live on the public site, which has its own header. Opening
-        them in a new tab keeps jinder where you left it, so answering a
+        them in a new tab keeps RCRUT where you left it, so answering a
         question does not cost you the page you were on.
       */}
       <SettingsSection

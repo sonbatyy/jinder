@@ -158,7 +158,7 @@ export function MarketingHero({
     >
       <div className="mx-auto max-w-[1280px]" data-reveal>
         <Eyebrow tone={tone}>{eyebrow}</Eyebrow>
-        <h1 className="mt-5 max-w-3xl text-[clamp(2.35rem,5.2vw,3.75rem)] font-semibold leading-[1.08] tracking-tight">
+        <h1 className="display mt-5 max-w-3xl text-[clamp(2.35rem,5.2vw,3.75rem)] leading-[1.0]">
           {title}
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">{lede}</p>
