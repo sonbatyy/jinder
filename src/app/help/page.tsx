@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
 import { appHome } from "@/lib/app-home";
-import { CalloutRow, MarketingHero, Section } from "@/components/marketing";
+import { MarketingHero, Section, WashBand } from "@/components/marketing";
 import { GuideCards } from "@/components/guide-cards";
 import { GUIDES } from "./guides";
 import { ButtonLink } from "@/components/ui";
@@ -49,12 +49,12 @@ export default async function HelpPage() {
           </div>
         </section>
 
-        <CalloutRow
+        <WashBand
           title="Still stuck?"
           body="Tell us what you were trying to do and what happened instead. Safety concerns jump the queue."
           action={
-            <ButtonLink href="/contact" size="lg">
-              Contact us
+            <ButtonLink href="/contact" size="lg" tone="neutral" className="bg-white text-accent">
+              Talk to a person
             </ButtonLink>
           }
         />

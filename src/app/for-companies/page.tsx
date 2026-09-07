@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
 import { appHome } from "@/lib/app-home";
 import {
-  CalloutRow,
+  WashBand,
   Eyebrow,
   FeatureList,
   FeatureRow,
@@ -249,12 +249,17 @@ export default async function ForCompaniesPage() {
           </p>
         </Section>
 
-        <CalloutRow
-          title="See your first queue in about five minutes"
-          body="Create the account, add one role, and candidates who fit start appearing."
+        <WashBand
+          stats={[
+            { big: "1", small: "queue per job, never one shared inbox" },
+            { big: "100", small: "points of score, every one of them explained" },
+            { big: "0", small: "cold outreach. They said yes before you wrote" },
+          ]}
+          title="See your first queue in five minutes"
+          body="Create the account, write one job, and the people who fit start appearing."
           action={
-            <ButtonLink href="/signup" size="lg">
-              Start hiring
+            <ButtonLink href="/signup" size="lg" tone="neutral" className="bg-white text-accent">
+              Start hiring free
             </ButtonLink>
           }
         />

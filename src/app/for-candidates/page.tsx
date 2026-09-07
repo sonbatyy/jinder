@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
 import { appHome } from "@/lib/app-home";
 import {
-  CalloutRow,
+  WashBand,
   Eyebrow,
   FeatureRow,
   InlineLink,
@@ -176,11 +176,16 @@ export default async function ForCandidatesPage() {
           </div>
         </Section>
 
-        <CalloutRow
-          title="Ready to be found by the right people?"
-          body="About two minutes if you have a CV to hand."
+        <WashBand
+          stats={[
+            { big: "0", small: "application forms, now and ever" },
+            { big: "1", small: "profile, for every company on RCRUT" },
+            { big: "€0", small: "to be here, to be matched, to be hired" },
+          ]}
+          title="Be found by the right people"
+          body="About two minutes, and nobody sees your name until you want them to."
           action={
-            <ButtonLink href="/signup" size="lg">
+            <ButtonLink href="/signup" size="lg" tone="neutral" className="bg-white text-accent">
               Create your free profile
             </ButtonLink>
           }

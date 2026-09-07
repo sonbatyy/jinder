@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
 import { appHome } from "@/lib/app-home";
-import { CalloutRow, InlineLink, MarketingHero, Section } from "@/components/marketing";
+import { InlineLink, MarketingHero, Section, WashBand } from "@/components/marketing";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { ExpandingCards } from "@/components/expanding-cards";
 import { CANDIDATE_BOOST_PRICE, PLANS } from "@/lib/plans";
@@ -91,11 +91,16 @@ export default async function PricingPage() {
           </p>
         </Section>
 
-        <CalloutRow
-          title="Start with any plan"
+        <WashBand
+          stats={[
+            { big: "€0", small: "for candidates, on every plan, forever" },
+            { big: "1", small: "job free, with no card and no expiry date" },
+            { big: "0", small: "plans that make a candidate rank higher for you" },
+          ]}
+          title="Start on any of them"
           body="Change plan or seat count from the billing page whenever you need to."
           action={
-            <ButtonLink href="/signup" size="lg">
+            <ButtonLink href="/signup" size="lg" tone="neutral" className="bg-white text-accent">
               Create your account
             </ButtonLink>
           }

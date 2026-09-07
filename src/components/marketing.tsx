@@ -57,7 +57,7 @@ export function FeatureRow({
       <div className="mx-auto grid max-w-[1280px] items-center gap-12 lg:grid-cols-2 lg:gap-20">
         <div className={reverse ? "lg:order-2" : undefined} data-reveal>
           <Eyebrow tone={tone}>{eyebrow}</Eyebrow>
-          <h2 className="mt-4 text-balance text-[clamp(1.7rem,3.2vw,2.5rem)] font-semibold leading-[1.12] tracking-tight">
+          <h2 className="display mt-4 text-balance text-[clamp(1.7rem,3.2vw,2.6rem)] leading-[1.02]">
             {title}
           </h2>
           <p className="mt-5 max-w-xl leading-relaxed text-muted">{body}</p>
@@ -187,7 +187,7 @@ export function Section({
       className={clsx("px-6 md:px-8", tight ? "section-tight" : "section", flush && "pt-0")}
     >
       <div className="mx-auto max-w-[1280px]" data-reveal>
-        <h2 className="max-w-2xl text-[clamp(1.6rem,2.8vw,2.15rem)] font-semibold leading-tight tracking-tight">
+        <h2 className="display max-w-2xl text-[clamp(1.6rem,2.8vw,2.25rem)] leading-[1.04]">
           {title}
         </h2>
         {lede ? <p className="mt-3 max-w-xl leading-relaxed text-muted">{lede}</p> : null}
@@ -233,29 +233,6 @@ export function Steps({ steps }: { steps: { title: string; body: string }[] }) {
   );
 }
 
-/** Closing call to action. A rule and a line, not a boxed banner. */
-export function CalloutRow({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body: string;
-  action: React.ReactNode;
-}) {
-  return (
-    <section className="section-tight px-6 md:px-8">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-end justify-between gap-6 border-t border-border pt-12">
-        <div className="min-w-0">
-          <h2 className="text-[clamp(1.4rem,2.4vw,1.9rem)] font-semibold tracking-tight">{title}</h2>
-          <p className="mt-2 max-w-xl text-sm text-muted">{body}</p>
-        </div>
-        {action}
-      </div>
-    </section>
-  );
-}
-
 /** A short list of promises, used once per page rather than as a full table. */
 export function PromiseList({ items }: { items: string[] }) {
   return (
@@ -284,3 +261,51 @@ export function InlineLink({ href, children }: { href: string; children: React.R
 }
 
 export { Badge };
+
+
+/**
+ * The one saturated band on a page.
+ *
+ * Every public page is pale surfaces end to end, which reads calm and gives
+ * the eye nothing to catch on. One band of the signature wash per page, with
+ * three numbers or one sentence on it, is the cheapest way to buy a stop.
+ * Deliberately once: two would be a pattern and nothing would stand out.
+ */
+export function WashBand({
+  stats,
+  title,
+  body,
+  action,
+}: {
+  stats?: { big: string; small: string }[];
+  title?: string;
+  body?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <section className="wash">
+      <div className="mx-auto max-w-[1280px] px-6 py-[clamp(56px,7vw,88px)] md:px-8">
+        {stats ? (
+          <div className="grid gap-10 sm:grid-cols-3">
+            {stats.map((s) => (
+              <div key={s.small}>
+                <p className="display text-6xl leading-none">{s.big}</p>
+                <p className="mt-3 max-w-[18rem] text-sm leading-relaxed text-white/80">{s.small}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {title ? (
+          <div className={clsx("flex flex-wrap items-end justify-between gap-6", stats && "mt-14")}>
+            <div className="min-w-0">
+              <h2 className="display text-[clamp(1.5rem,3vw,2.25rem)] leading-[1.05]">{title}</h2>
+              {body ? <p className="mt-2 max-w-xl text-sm text-white/80">{body}</p> : null}
+            </div>
+            {action}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

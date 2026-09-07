@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PublicFooter, PublicNav } from "@/components/public-chrome";
 import { appHome } from "@/lib/app-home";
-import { InlineLink, MarketingHero, Section } from "@/components/marketing";
+import { InlineLink, MarketingHero, Section, WashBand } from "@/components/marketing";
 import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
@@ -74,6 +74,14 @@ export default async function ContactPage() {
             </aside>
           </div>
         </Section>
+
+        <WashBand
+          stats={[
+            { big: "1", small: "working day, which is what we aim to reply within" },
+            { big: "0", small: "ticket numbers. A person reads it and a person answers" },
+            { big: "24h", small: "or sooner for anything about safety" },
+          ]}
+        />
       </main>
       <PublicFooter />
     </div>
