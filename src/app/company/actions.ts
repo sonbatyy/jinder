@@ -465,8 +465,10 @@ export async function swipeCandidate(
 export async function undoQueueSwipe(roleId: string) {
   const ctx = await requireOwnedRole(roleId, "candidate.swipe");
   const result = await undoLastSwipe({ actor: "ROLE", roleId, actorUserId: ctx.user.id });
-  revalidatePath(`/company/roles/${roleId}/queue`);
-  return result.undone ? { ok: true as const } : { ok: false as const, reason: result.reason };
+  revalidatePath("/company/browse");
+  return result.undone
+    ? { ok: true as const, candidateId: result.swipe.candidateId }
+    : { ok: false as const, reason: result.reason };
 }
 
 export async function shortlistCandidate(roleId: string, candidateId: string, shortlisted: boolean) {

@@ -528,11 +528,20 @@ export async function swipeRole(roleId: string, direction: "RIGHT" | "LEFT", pas
   return result;
 }
 
+/**
+ * Take back the last swipe, and say which role it was.
+ *
+ * The deck needs the id: undoing puts that role back into the deck, which
+ * changes the list the deck is rendering, so stepping an index backwards lands
+ * on whatever happens to sit there rather than on the card you took back.
+ */
 export async function undoMySwipe() {
   const { profileId, user } = await requireCandidate();
   const result = await undoLastSwipe({ actor: "CANDIDATE", candidateId: profileId, actorUserId: user.id });
   revalidatePath("/candidate/discover");
-  return result.undone ? { ok: true as const } : { ok: false as const, reason: result.reason };
+  return result.undone
+    ? { ok: true as const, roleId: result.swipe.roleId }
+    : { ok: false as const, reason: result.reason };
 }
 
 

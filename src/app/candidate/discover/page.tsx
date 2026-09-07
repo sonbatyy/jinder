@@ -9,6 +9,7 @@ import { SwipeDeck } from "./swipe-deck";
 import { ReferralBanner } from "@/components/referral-banner";
 import { pendingReferralFor } from "@/lib/referrals";
 import { SpotMark } from "@/components/illustrations";
+import { UndoLast } from "./undo-last";
 
 export const metadata: Metadata = { title: "Discover roles" };
 
@@ -77,7 +78,12 @@ export default async function DiscoverPage() {
           icon={<SpotMark kind="clock" />}
           title="That is everyone, for now"
           description="No new roles match you right now. Broaden your preferences or add more skills and check back. New positions arrive daily."
-          action={<ButtonLink href="/candidate/profile">Edit your profile</ButtonLink>}
+          action={
+            <div className="flex flex-col items-center gap-2">
+              <ButtonLink href="/candidate/profile">Edit your profile</ButtonLink>
+              <UndoLast />
+            </div>
+          }
         />
       ) : (
         <SwipeDeck cards={cards} canLike={profile.strengthScore >= MIN_STRENGTH_TO_MATCH} />

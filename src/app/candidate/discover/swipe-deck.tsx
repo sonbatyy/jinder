@@ -40,7 +40,13 @@ export type RoleCardData = {
 const SWIPE_THRESHOLD = 110;
 
 export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: boolean }) {
-  const [index, setIndex] = useState(0);
+  /*
+    Which roles have been decided, by id, not how far down an index has walked.
+    Undoing puts a role back into the deck, so the list this renders changes
+    underneath it, and an index then points at whatever happens to sit there
+    rather than at the card that was taken back.
+  */
+  const [done, setDone] = useState<string[]>([]);
   const [exit, setExit] = useState<"RIGHT" | "LEFT" | null>(null);
   const [match, setMatch] = useState<{
     matchId: string;
@@ -51,8 +57,9 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
   const [expanded, setExpanded] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const current = cards[index];
-  const next = cards[index + 1];
+  const remaining = cards.filter((c) => !done.includes(c.id));
+  const current = remaining[0];
+  const next = remaining[1];
 
   const commit = useCallback(
     (direction: "RIGHT" | "LEFT") => {
@@ -74,7 +81,7 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
             roleTitle: result.roleTitle,
             companyName: result.companyName,
           });
-        setIndex((i) => i + 1);
+        setDone((d) => [...d, roleId]);
         setExpanded(false);
         setExit(null);
       });
@@ -86,7 +93,7 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
     startTransition(async () => {
       const result = await undoMySwipe();
       if (result.ok) {
-        setIndex((i) => Math.max(0, i - 1));
+        setDone((d) => d.filter((id) => id !== result.roleId));
         setError(null);
       } else {
         setError(result.reason ?? "Nothing to undo.");
@@ -109,13 +116,23 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
   if (!current) {
     return (
       <Card className="p-8 text-center">
+        {/*
+          The error belongs here too. This branch returns before the alert the
+          deck renders, so an undo that is refused, which is what happens once
+          a swipe has already become a match, failed in complete silence.
+        */}
+        {error ? (
+          <div className="mb-4 text-left">
+            <Alert tone="danger">{error}</Alert>
+          </div>
+        ) : null}
         <p className="text-lg font-semibold">That&apos;s everyone for now</p>
         <p className="mt-1 text-sm text-muted">
           You&apos;ve been through every role that matches you today.
         </p>
         <div className="mt-4 flex justify-center gap-3">
-          <Button tone="neutral" onClick={undo} disabled={pending}>
-            Undo last swipe
+          <Button tone="neutral" onClick={undo} disabled={pending} aria-label="Undo the last swipe">
+            {pending ? "Undoing…" : "Undo last swipe"}
           </Button>
           <Link href="/candidate/matches" className="inline-flex items-center text-sm font-medium text-accent hover:underline">
             See your matches →
@@ -133,6 +150,14 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
         </div>
       ) : null}
 
+      {/*
+        The card that is leaving flies over the one underneath rather than
+        being pulled out of the layout. popLayout did the latter, which made
+        the next card jump up into the gap, and both cards faded, so the whole
+        thing read as a flicker from the bottom of the screen rather than a
+        swipe. Only the outgoing card is positioned absolutely, so an expanded
+        card can still grow the page.
+      */}
       <div className="relative" style={{ minHeight: expanded ? undefined : 560 }}>
         {next && !expanded ? (
           <div className="pointer-events-none absolute inset-x-3 top-3 -z-10">
@@ -140,7 +165,7 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
           </div>
         ) : null}
 
-        <AnimatePresence mode="popLayout">
+        <AnimatePresence initial={false}>
           <SwipeCard
             key={current.id}
             card={current}
@@ -203,7 +228,7 @@ export function SwipeDeck({ cards, canLike }: { cards: RoleCardData[]; canLike: 
         <span className="w-[72px] text-center text-accent">Interested</span>
       </div>
       <p className="mt-4 text-center text-xs text-faint">
-        Drag the card, use ← / →, or press U to undo. {cards.length - index} roles left.
+        Drag the card, use ← / →, or press U to undo. {remaining.length} roles left.
       </p>
 
       {/* The same moment both sides get. Nothing else in here is celebrated. */}
@@ -243,7 +268,6 @@ function SwipeCard({
   return (
     <motion.div
       className="no-select"
-      style={{ x, rotate }}
       drag={expanded ? false : "x"}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={0.7}
@@ -251,13 +275,19 @@ function SwipeCard({
         if (info.offset.x > SWIPE_THRESHOLD) onCommit("RIGHT");
         else if (info.offset.x < -SWIPE_THRESHOLD) onCommit("LEFT");
       }}
-      initial={{ scale: 0.97, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
+      /*
+        No fade either way. The card is simply there when it arrives and slides
+        clean off the side when it goes, which is what a swipe looks like, and
+        it cannot end up stuck at invisible if a frame stalls.
+      */
+      initial={{ scale: 0.98 }}
+      animate={{ scale: 1 }}
       exit={{
-        x: forcedExit === "RIGHT" ? 520 : forcedExit === "LEFT" ? -520 : 0,
-        opacity: 0,
-        transition: { duration: 0.22 },
+        x: forcedExit === "LEFT" ? -620 : 620,
+        rotate: forcedExit === "LEFT" ? -14 : 14,
+        transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] },
       }}
+      style={{ x, rotate, position: forcedExit ? "absolute" : "relative", inset: forcedExit ? 0 : undefined }}
     >
       <Card className="relative overflow-hidden">
         <motion.span

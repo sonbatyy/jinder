@@ -162,8 +162,15 @@ export function BrowseSplit({
           card, past the history and the whole score breakdown, so deciding on
           somebody meant scrolling through everything about them first and the
           controls were off screen the entire time you were reading.
+
+          Both panes are capped at every width and scroll inside themselves,
+          so the bar is on screen without the page having to move at all. The
+          alternative was leaving the pane tall below the large breakpoint and
+          trusting sticky to pin the bar against the page scroll, which puts
+          the one control you always need at the mercy of how tall somebody's
+          profile happens to be.
         */}
-        <div className="order-2 flex min-w-0 flex-col lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)]">
+        <div className="order-2 flex max-h-[calc(100dvh-34vh-14rem)] min-w-0 flex-col lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)]">
           {/*
             The card leaves the way it was decided, right for interested and
             left for passed, with the word stamped across it. A decision that
@@ -171,7 +178,7 @@ export function BrowseSplit({
             most decisions here are not matches, so most of them changed
             nothing on screen at all.
           */}
-          <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
           <AnimatePresence mode="wait" initial={false}>
             {open ? (
               <motion.div
@@ -307,7 +314,14 @@ export function BrowseSplit({
         </div>
 
         {/* The list you scan, on the left, where the eye starts. */}
-        <ul className="order-1 space-y-1.5 lg:max-h-[calc(100dvh-11rem)] lg:overflow-y-auto lg:pr-1">
+        {/*
+          The list scrolls in its own region at every width too. Uncapped below
+          the large breakpoint it rendered all hundred and forty rows into the
+          page, which pushed the profile and its decision bar eleven thousand
+          pixels down: the bar was pinned correctly, to the bottom of a pane
+          nobody could reach.
+        */}
+        <ul className="order-1 max-h-[34vh] space-y-1.5 overflow-y-auto pr-1 lg:max-h-[calc(100dvh-11rem)]">
           {remaining.map((item) => {
             const person = item.candidate;
             const isOpen = person.id === openId;
